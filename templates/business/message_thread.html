@@ -1,0 +1,28 @@
+{% extends "business/base.html" %}
+{% block title %}{{ conversation.subject }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">{% if is_admin_inbox %}<a href="{% url 'admin_message_list' %}">MESSAGES</a>{% else %}<a href="{% url 'user_messages' %}">MESSAGES</a>{% endif %} · {{ conversation.get_kind_display|upper }}</p><h1>{{ conversation.subject }}</h1><p class="muted">{% if is_admin_inbox %}Conversation with {{ conversation.user.get_full_name|default:conversation.user_identifier }} · {{ conversation.user_identifier }}{% else %}Direct conversation with Admin{% endif %}</p></div>
+  <div class="button-row"><span class="status-pill status-{{ conversation.status }}">{{ conversation.get_status_display }}</span>{% if is_admin_inbox %}{% if conversation.user and not conversation.user.is_superuser %}<a class="button button-secondary" href="{% url 'admin_user_edit' conversation.user_id %}">Manage account</a>{% endif %}<a class="button button-secondary" href="{% url 'admin_message_list' %}">Back to inbox</a>{% else %}<a class="button button-secondary" href="{% url 'user_messages' %}">Back to messages</a>{% endif %}</div>
+</section>
+
+<section class="panel message-thread-panel">
+  <div class="message-thread" aria-live="polite">
+    {% for item in thread_messages %}
+      <article class="message-bubble {% if item.sender_side == 'admin' %}message-bubble-admin{% else %}message-bubble-user{% endif %}">
+        <div class="message-bubble-heading"><strong>{% if item.sender_side == "admin" %}{% if item.sender %}{{ item.sender.get_full_name|default:item.sender.username }}{% else %}Admin{% endif %}{% elif is_admin_inbox %}{{ item.sender.get_full_name|default:conversation.user_identifier }}{% else %}You{% endif %}</strong><time>{{ item.created_at|date:"d M Y, H:i" }}</time></div>
+        <p>{{ item.body|linebreaksbr }}</p>
+      </article>
+    {% empty %}<p class="muted">No messages in this conversation yet.</p>{% endfor %}
+  </div>
+
+  <form method="post" action="{% if is_admin_inbox %}{% url 'admin_message_detail' conversation.pk %}{% else %}{% url 'user_message_reply' conversation.pk %}{% endif %}" class="message-reply-form">
+    {% csrf_token %}{% if is_admin_inbox %}<input type="hidden" name="action" value="reply">{% endif %}
+    <div class="field-wrap"><label for="{{ form.message.id_for_label }}">Reply</label>{{ form.message }}{% if form.message.help_text %}<small class="help-text">{{ form.message.help_text }}</small>{% endif %}{% for error in form.message.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+    <button class="button button-primary" type="submit">Send reply</button>
+  </form>
+  {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if is_admin_inbox and conversation.status == "open" %}<form method="post" action="{% url 'admin_message_detail' conversation.pk %}" class="message-close-form">{% csrf_token %}<input type="hidden" name="action" value="close"><button class="button button-secondary button-small" type="submit">Mark conversation closed</button></form>{% endif %}
+  <p class="message-password-warning">For account safety, never send passwords or verification codes in messages.</p>
+</section>
+{% endblock %}

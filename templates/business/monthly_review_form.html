@@ -1,0 +1,58 @@
+{% extends "business/base.html" %}
+{% block title %}{% if review %}Edit{% else %}New{% endif %} Monthly Review{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">PROJECT GOVERNANCE</p><h1>Complete Monthly Project Review</h1><p class="muted">Complete the assigned sheet with actual figures as of the last day of the month under review.</p></div>
+  <a class="button button-secondary" href="{% if review %}{% url 'monthly_review_detail' review.pk %}{% else %}{% url 'monthly_reviews' %}{% endif %}">Back</a>
+</section>
+
+<div class="alert alert-info monthly-review-instructions">The assigned TL or Office Manager completes this sheet. Submit it three working days before the meeting. Enter <strong>NA</strong> if a point does not apply and <strong>Nil</strong> if it applies but there is nothing to report. Do not leave response fields blank when submitting. For exceptions, include impact, proposed action, owner, and contract references. Admin, Sub Admin, and Project Coordinator will be notified when you submit.</div>
+{% if existing_review %}<div class="alert alert-error">A review already exists for this project and month. <a href="{% url 'monthly_review_detail' existing_review.pk %}">Open the existing review</a>.</div>{% endif %}
+
+<form method="post" class="monthly-review-form">
+  {% csrf_token %}
+  <section class="panel monthly-review-meta">
+    <div class="monthly-review-meta-grid">
+      <div class="field-wrap"><label for="{{ form.project.id_for_label }}">Project</label>{{ form.project }}{% for error in form.project.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field-wrap"><label for="{{ form.review_month.id_for_label }}">Month under review</label>{{ form.review_month }}{% for error in form.review_month.errors %}<small class="field-error">{{ error }}</small>{% endfor %}<small class="muted">Figures should be as of the last day of this month.</small></div>
+    </div>
+  </section>
+
+  {% for section in form.review_sections %}
+    <details class="panel monthly-review-section" {% if forloop.first %}open{% endif %}>
+      <summary><span>{{ section.title }}</span><span class="monthly-review-chevron">⌄</span></summary>
+      {% if section.help %}<p class="muted monthly-review-section-help">{{ section.help }}</p>{% endif %}
+      {% for grid in section.tables %}
+        <div class="monthly-review-table-block">
+          <h2>{{ grid.title }}</h2>
+          <div class="table-wrap"><table class="monthly-review-table">
+            <thead><tr>{% for header in grid.headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in grid.rows %}
+                <tr>{% for cell in row.cells %}
+                  <td>
+                    {% if cell.kind == "field" %}
+                      <label for="{{ cell.bound_field.id_for_label }}">{{ cell.label }}</label>{{ cell.bound_field }}{% for error in cell.bound_field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    {% elif cell.kind == "project" %}
+                      {% if review %}<strong>{{ review.project.code }} · {{ review.project.name }}</strong>{% elif form.selected_project %}<strong>{{ form.selected_project.code }} · {{ form.selected_project.name }}</strong>{% else %}<span class="monthly-review-dynamic-project">Select the project above</span>{% endif %}
+                    {% elif cell.kind == "review_month" %}
+                      {{ form.review_month_label|default:"Select month above" }}
+                    {% else %}
+                      {{ cell.text }}
+                    {% endif %}
+                  </td>
+                {% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table></div>
+        </div>
+      {% endfor %}
+    </details>
+  {% endfor %}
+
+  <div class="panel monthly-review-form-actions">
+    <button class="button button-secondary" type="submit" name="action" value="draft">Save draft</button>
+    <button class="button button-primary" type="submit" name="action" value="submit">Submit to Admin, Sub Admin and Project Coordinator</button>
+  </div>
+</form>
+{% endblock %}

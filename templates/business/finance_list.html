@@ -1,0 +1,118 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Finance{% endblock %}
+{% block content %}
+{% is_app_admin as is_app_admin %}
+<section class="page-heading">
+  <div><p class="eyebrow">PROJECT FINANCE</p><h1>Finance register</h1><p class="muted">Track bills, E-Invoices, and incoming payments by project.</p></div>
+  <div class="button-row">
+    <a class="button button-secondary" href="{% url 'finance_outstanding_summary' %}{% if issue_project %}?project={{ issue_project.pk }}{% endif %}">Outstanding Summary</a>
+    <a class="button button-secondary" href="{% url 'incoming_payment_list' %}{% if filters.project %}?project={{ filters.project }}{% endif %}">Incoming Payments</a>
+    {% if can_create %}<a class="button button-primary" href="{% url 'finance_create' %}">＋ Add record</a>{% endif %}
+  </div>
+</section>
+{% if finance_filters_first %}{% include "business/partials/finance_filters.html" %}{% endif %}
+<section id="finance-outstanding-issue" data-live-results class="panel finance-outstanding-issue">
+  <div class="panel-heading"><div><h2>Outstanding Issues</h2><p class="muted">Shared with everyone assigned to the project.</p></div></div>
+  {% if issue_project %}
+    <p class="muted"><strong>{{ issue_project.code }} · {{ issue_project.name }}</strong></p>
+    {% for issue in outstanding_issues %}
+      <article class="outstanding-issue-item">
+        <p class="project-remark-text">{{ issue.text|linebreaksbr }}</p>
+      {% if can_edit_outstanding_issue %}
+        <div class="outstanding-issue-actions"><button class="button button-secondary button-small" type="button" data-issue-form-toggle="finance-outstanding-issue-form-{{ issue.pk }}" data-open-label="Edit Issue" aria-expanded="false">Edit Issue</button></div>
+        <form id="finance-outstanding-issue-form-{{ issue.pk }}" method="post" action="{% url 'finance_outstanding_issue_update' issue_project.pk issue.pk %}" class="stack-form outstanding-issue-edit-form" hidden style="display:none">
+          {% csrf_token %}
+          <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+          <div class="field-wrap"><label for="{{ issue.edit_form.text.id_for_label }}">Issue</label>{{ issue.edit_form.text }}</div>
+          <div class="form-actions"><button class="button button-primary" type="submit">Save Issue</button></div>
+        </form>
+      {% endif %}
+      </article>
+    {% empty %}
+      <p class="muted">No Outstanding Issues have been recorded.</p>
+    {% endfor %}
+    {% if can_edit_outstanding_issue %}
+      <div class="outstanding-issue-actions outstanding-issue-add-actions"><button class="button button-secondary button-small" type="button" data-issue-form-toggle="finance-add-outstanding-issue-form" data-open-label="Add Issue" aria-expanded="false">Add Issue</button></div>
+      <form id="finance-add-outstanding-issue-form" method="post" action="{% url 'finance_outstanding_issue_create' issue_project.pk %}" class="stack-form outstanding-issue-edit-form" hidden style="display:none">
+        {% csrf_token %}
+        <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+        <div class="field-wrap"><label for="{{ new_outstanding_issue_form.text.id_for_label }}">Issue</label>{{ new_outstanding_issue_form.text }}</div>
+        <div class="form-actions"><button class="button button-primary" type="submit">Save Issue</button></div>
+      </form>
+    {% endif %}
+  {% else %}
+    <p class="muted">Choose a project in the filter below to view or update its outstanding issue.</p>
+  {% endif %}
+</section>
+
+{% if not finance_filters_first %}{% include "business/partials/finance_filters.html" %}{% endif %}
+
+<section id="finance-outstanding-summary" data-live-results class="panel">
+  <div class="panel-heading"><div><h2>Outstanding Summary</h2><p class="muted">Project-wise outstanding items, including their period, amount, status, and remarks.</p></div></div>
+  {% if issue_project %}
+    <p class="muted"><strong>{{ issue_project.code }} · {{ issue_project.name }}</strong></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>S.No</th><th>Type</th><th>Description</th><th>Period (start to end)</th><th>Amount</th><th>Status</th><th>Remarks</th></tr></thead>
+        <tbody>
+          {% for item in outstanding_summary_items %}
+            <tr><td>{{ forloop.counter }}</td><td>{{ item.get_item_type_display }}</td><td>{{ item.description|linebreaksbr }}</td><td>{{ item.period_display }}</td><td>{{ item.amount|indian_cost }}</td><td><span class="status-pill status-{{ item.status }}">{{ item.get_status_display }}</span></td><td>{{ item.remarks|default:"—"|linebreaksbr }}</td></tr>
+          {% empty %}
+            <tr><td colspan="7"><div class="empty-state compact"><p>No outstanding summary items have been added for this project.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="4">Total Amount</th><th>{{ outstanding_summary_total|indian_cost }}</th><td colspan="2"></td></tr></tfoot>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Select a project in the filter below to view its Outstanding Summary.</p>
+  {% endif %}
+</section>
+
+<section id="finance-stats" data-live-results class="stat-grid">
+  <article class="stat-card"><div class="stat-label">Filtered records</div><div class="stat-value">{{ records|length }}</div><div class="stat-note">At most 500 shown</div></article>
+  <article class="stat-card"><div class="stat-label">Filtered total</div><div class="stat-value">{{ total_amount|indian_cost }}</div><div class="stat-note">Sum of matching records</div></article>
+</section>
+
+
+
+
+
+<section id="finance-results" data-live-results class="panel table-panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Period</th><th>Project</th><th>Type / reference</th><th>Counterparty</th><th>Amount</th><th>Status</th><th>Due</th><th>File</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for record in records %}
+      <tr>
+        {% can_download_project_data record.project as can_download_record %}
+        <td>{{ record.record_date|date:"d M Y" }}</td>
+        <td>{% if record.period_start_date and record.period_end_date %}{{ record.period_start_date|date:"d M Y" }} – {{ record.period_end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+        <td><a href="{% url 'project_detail' record.project_id %}">{{ record.project.code }}</a></td>
+        <td><span class="table-primary">{{ record.get_record_type_display }}</span><small class="table-secondary">{{ record.reference|default:"No reference" }}</small></td>
+        <td>{{ record.counterparty|default:"—" }}</td><td>{{ record.amount|indian_cost }}</td>
+        <td>{% if record|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ record.get_status_display }}</span>{% else %}<span class="status-pill status-{{ record.status }}">{{ record.get_status_display }}</span>{% endif %}{% if record.review_comment %}<small class="table-secondary">{{ record.review_comment }}</small>{% endif %}</td>
+        <td><span class="{% if record|is_overdue %}due-date-overdue{% endif %}">{% if record|is_overdue %}Overdue - {% endif %}{{ record.due_date|date:"d M Y"|default:"—" }}</span></td>
+        <td>{% if record.attachment %}{% if record.preview_type %}<a href="{% url 'finance_attachment' record.pk %}?preview=1" data-file-preview data-preview-type="{{ record.preview_type }}" data-preview-name="{{ record.attachment_name }}">Preview</a>{% endif %}{% if can_download_record %}{% if record.preview_type %} · {% endif %}<a href="{% url 'finance_attachment' record.pk %}">Download</a>{% endif %}{% else %}—{% endif %}</td>
+        <td class="action-cell">
+          {% if can_edit and record.status == "draft" or can_edit and record.status == "rejected" %}
+            {% if not record.is_legacy_type %}
+            {% if record.created_by_id == request.user.id or is_app_admin %}<a href="{% url 'finance_edit' record.pk %}">Edit</a>{% endif %}
+            {% endif %}
+          {% endif %}
+          {% if record.created_by_id == request.user.id and record.status == "draft" or record.created_by_id == request.user.id and record.status == "rejected" %}
+            {% if can_edit %}<form method="post" action="{% url 'finance_transition' record.pk %}">{% csrf_token %}<input type="hidden" name="transition" value="submit"><button class="text-button" type="submit">Submit</button></form>{% endif %}
+          {% endif %}
+          {% if can_approve and record.status == "submitted" and record.created_by_id != request.user.id %}
+            <form method="post" action="{% url 'finance_transition' record.pk %}" class="finance-action-form">{% csrf_token %}<input type="text" class="form-control" name="comment" maxlength="1000" placeholder="Optional review note"><button class="text-button" type="submit" name="transition" value="approve">Approve</button><button class="text-button" type="submit" name="transition" value="reject">Return</button></form>
+          {% endif %}
+          {% if can_approve and record.status == "approved" and record.record_type == "expense" or can_approve and record.status == "approved" and record.record_type == "invoice" or can_approve and record.status == "approved" and record.record_type == "ra_bill_soc" or can_approve and record.status == "approved" and record.record_type == "escalation_bill_pvc" or can_approve and record.status == "approved" and record.record_type == "e_invoice" %}
+            <form method="post" action="{% url 'finance_transition' record.pk %}">{% csrf_token %}<button class="text-button" type="submit" name="transition" value="pay">Mark paid</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="10"><div class="empty-state compact"><p>No financial records match these filters.</p></div></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

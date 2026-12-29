@@ -1,0 +1,36 @@
+{% extends "business/base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">MSV INC · ADMINISTRATION</p><h1>Administration</h1><p class="muted">Manage user access, project assignments, and the records maintained by the system.</p></div>
+  <div class="button-row"><a class="button button-secondary" href="{% url 'admin:index' %}">Advanced Django Admin</a><a class="button button-primary" href="{% url 'admin_user_create' %}">＋ Create user</a></div>
+</section>
+
+<section class="stat-grid admin-stat-grid">
+  <article class="stat-card"><span class="stat-label">User accounts</span><span class="stat-icon violet">U</span><div class="stat-value">{{ user_count }}</div><div class="stat-note">Including inactive accounts</div></article>
+  <article class="stat-card"><span class="stat-label">Active users</span><span class="stat-icon green">✓</span><div class="stat-value">{{ active_user_count }}</div><div class="stat-note">Can sign in to the workspace</div></article>
+  <article class="stat-card"><span class="stat-label">Projects</span><span class="stat-icon blue">P</span><div class="stat-value">{{ project_count }}</div><div class="stat-note">Projects in the system</div></article>
+  <article class="stat-card"><span class="stat-label">Active assignments</span><span class="stat-icon amber">↗</span><div class="stat-value">{{ membership_count }}</div><div class="stat-note">User to project memberships</div></article>
+</section>
+
+<section class="admin-quick-grid">
+  <a class="panel admin-quick-card" href="{% url 'admin_user_list' %}"><span class="admin-quick-icon">♙</span><span><strong>Users and assignments</strong><small>Create accounts, set roles and contact details, assign projects, and activate or deactivate access.</small></span><span class="admin-quick-arrow">→</span></a>
+  <a class="panel admin-quick-card" href="{% url 'admin:index' %}"><span class="admin-quick-icon">⚙</span><span><strong>All administration tools</strong><small>Open existing admin sections for projects, finance, documents, inspections, tasks, roles, and other records.</small></span><span class="admin-quick-arrow">→</span></a>
+  <a class="panel admin-quick-card" href="{% url 'admin_message_list' %}"><span class="admin-quick-icon">✉</span><span><strong>Password help and direct messages</strong><small>{{ open_message_count }} open conversation{{ open_message_count|pluralize }}. Reply to password help or start a message to a user.</small></span><span class="admin-quick-arrow">→</span></a>
+</section>
+
+<section class="panel admin-models-panel">
+  <div class="panel-heading"><div><h2>System records</h2><p class="muted">All model sections currently available in the existing admin.</p></div></div>
+  <div class="admin-model-apps">
+    {% for app in app_list %}
+      <section class="admin-model-app"><h3>{{ app.name }}</h3><div class="admin-model-links">
+        {% for model in app.models %}
+          <a class="admin-model-link" href="{{ model.admin_url }}"><span>{{ model.name }}</span><span>Open →</span></a>
+        {% endfor %}
+      </div></section>
+    {% empty %}
+      <p class="muted">No admin models are available for this account.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

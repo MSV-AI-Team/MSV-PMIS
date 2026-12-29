@@ -1,0 +1,13 @@
+{% extends "business/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{{ back_url }}">Back</a><span>/</span><span>{{ title }}</span></div>
+<section class="page-heading"><div><p class="eyebrow">WORKSPACE</p><h1>{{ title }}</h1><p class="muted">{{ form_help|default:"Enter the details below." }}</p></div></section>
+{% if task and task.completion_review_status == "returned" %}<section class="panel"><span class="review-status review-status-returned">Changes requested</span><p>{{ task.completion_review_comment|default:"Update the task and resubmit it for approval."|linebreaksbr }}</p></section>{% elif task and task.completion_review_status == "pending" %}<section class="panel"><span class="review-status">Completion awaiting approval</span></section>{% endif %}
+<section class="panel form-panel"><form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} class="stack-form">
+  {% csrf_token %}
+  {% for field in form %}<div class="field-wrap"{% if field.name == "custom_document_type" %} data-custom-document-type-wrap{% elif field.name == "report_start_date" %} data-report-start-date-wrap{% elif field.name == "report_end_date" %} data-report-end-date-wrap{% endif %}><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required or field.name == "custom_document_type" or field.name == "report_start_date" %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+  {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form-actions"><a class="button button-secondary" href="{{ back_url }}">Cancel</a><button class="button button-primary" type="submit">Save</button></div>
+</form></section>
+{% endblock %}

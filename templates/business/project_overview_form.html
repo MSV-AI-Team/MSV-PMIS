@@ -1,0 +1,111 @@
+{% extends "business/base.html" %}
+{% block title %}Edit project overview{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{% url 'project_list' %}">Projects</a><span>/</span><a href="{% url 'project_detail' project.pk %}">{{ project.code }}</a><span>/</span><span>Edit overview</span></div>
+<section class="page-heading">
+  <div><p class="eyebrow">{{ project.code }} · PROJECT SETUP</p><h1>Edit project overview</h1><p class="muted">Update project scope, salient issues, layout image, and stretch details.</p></div>
+</section>
+<form method="post" enctype="multipart/form-data" class="project-overview-editor">
+  {% csrf_token %}
+  <section class="panel form-panel project-overview-form-panel">
+    <div class="panel-heading"><div><h2>Project information</h2><p class="muted">Visible to users who can view this project.</p></div></div>
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field-wrap">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="panel project-features-editor">
+    <div class="panel-heading"><div><h2>Salient Features</h2><p class="muted">Enter each Item and its Details. Serial numbers are generated automatically.</p></div></div>
+    {{ feature_formset.management_form }}
+    {{ feature_formset.non_form_errors }}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>S.No.</th><th>Item</th><th>Details</th><th>Remove</th></tr></thead>
+        <tbody id="project-feature-form-rows">
+          {% for feature_form in feature_formset %}
+            <tr class="project-feature-form-row">
+              <td class="project-feature-row-number"><span class="project-feature-sequence">{{ forloop.counter }}</span>{% for error in feature_form.non_field_errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+              <td>{% for hidden in feature_form.hidden_fields %}{{ hidden }}{% endfor %}{{ feature_form.item }}{% for error in feature_form.item.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+              <td>{{ feature_form.details }}{% for error in feature_form.details.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+              <td><label class="project-feature-remove">Remove {{ feature_form.DELETE }}</label></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <template id="project-feature-empty-row">
+      <tr class="project-feature-form-row">
+        <td class="project-feature-row-number"><span class="project-feature-sequence"></span></td>
+        <td>{% for hidden in feature_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}{{ feature_formset.empty_form.item }}</td>
+        <td>{{ feature_formset.empty_form.details }}</td>
+        <td><label class="project-feature-remove">Remove {{ feature_formset.empty_form.DELETE }}</label></td>
+      </tr>
+    </template>
+    <button id="project-feature-add-row" class="button button-secondary" type="button">Add feature</button>
+  </section>
+
+  <section class="panel project-stretches-editor">
+    <div class="panel-heading"><div><h2>Project stretches</h2><p class="muted">Add stretch length in kilometres, plus scope, issues, and progress.</p></div></div>
+    {{ stretch_formset.management_form }}
+    {{ stretch_formset.non_form_errors }}
+    {% for stretch_form in stretch_formset %}
+      <article class="project-stretch-editor-card">
+        {% for hidden in stretch_form.hidden_fields %}{{ hidden }}{% endfor %}
+        <div class="project-stretch-editor-heading"><h3>{% if stretch_form.instance.pk %}{{ stretch_form.instance.name }}{% else %}New stretch{% endif %}</h3>{% if stretch_form.instance.pk %}<label class="project-stretch-delete">{{ stretch_form.DELETE }} Remove stretch</label>{% endif %}</div>
+        <div class="project-stretch-editor-fields">
+          {% for field in stretch_form.visible_fields %}
+            {% if field.name != "DELETE" %}
+              <div class="field-wrap{% if field.name == 'scope_of_work' or field.name == 'salient_issues' %} project-stretch-editor-wide{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% for error in stretch_form.non_field_errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </article>
+    {% empty %}
+      <p class="muted">No stretches have been added yet. Use the blank form below to create one.</p>
+    {% endfor %}
+    <div class="form-actions">
+      <a class="button button-secondary" href="{% url 'project_detail' project.pk %}">Cancel</a>
+      <button class="button button-primary" type="submit">Save overview</button>
+    </div>
+  </section>
+</form>
+<script>
+  (() => {
+    const addButton = document.getElementById("project-feature-add-row");
+    const rows = document.getElementById("project-feature-form-rows");
+    const emptyRow = document.getElementById("project-feature-empty-row");
+    const totalForms = document.getElementById("id_features-TOTAL_FORMS");
+    if (!addButton || !rows || !emptyRow || !totalForms) return;
+    const renumber = () => {
+      let number = 0;
+      rows.querySelectorAll(".project-feature-form-row").forEach((row) => {
+        const deleted = row.querySelector('input[type="checkbox"][name$="-DELETE"]')?.checked;
+        const numberCell = row.querySelector(".project-feature-sequence");
+        row.classList.toggle("is-marked-delete", Boolean(deleted));
+        if (numberCell) numberCell.textContent = deleted ? "" : String(++number);
+      });
+    };
+    rows.addEventListener("change", (event) => {
+      if (event.target.matches('input[type="checkbox"][name$="-DELETE"]')) renumber();
+    });
+    addButton.addEventListener("click", () => {
+      const index = Number(totalForms.value);
+      rows.insertAdjacentHTML("beforeend", emptyRow.innerHTML.replaceAll("__prefix__", String(index)));
+      totalForms.value = String(index + 1);
+      renumber();
+    });
+    renumber();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "business/base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Notifications</h1>
+    <p class="muted">Approvals, reminders, and project updates.</p>
+  </div>
+</section>
+<section class="panel">
+  {% for item in notifications %}
+    <article class="notification-full {% if item.priority == 'high' %}notification-high{% endif %} {% if item.read_at %}notification-read{% endif %}">
+      <div class="notification-dot"></div>
+      <div class="notification-full-main">
+        <div class="notification-heading">
+          <h2>{{ item.title }}{% if item.priority == "high" %} <span class="priority-badge">HIGH PRIORITY</span>{% endif %}</h2>
+          <small>{{ item.created_at|date:"d M Y · H:i" }}</small>
+        </div>
+        <p>{{ item.message }}</p>
+        {% if item.url %}<a class="small-link" href="{{ item.url }}">{% if item.title == "Upload your DPR" %}Upload DPR &#8594;{% elif item.priority == "high" %}Open reminder &#8594;{% else %}Open update &#8594;{% endif %}</a>{% endif %}
+      </div>
+      <div class="notification-actions">
+        {% if not item.read_at and item.priority != "high" %}
+          <form method="post" action="{% url 'notification_read' item.pk %}">
+            {% csrf_token %}
+            <button class="text-button" type="submit">Mark read</button>
+          </form>
+        {% endif %}
+        {% if can_delete_notifications %}
+          <form method="post" action="{% url 'notification_delete' item.pk %}" onsubmit="return confirm('Delete this notification?');">
+            {% csrf_token %}
+            <button class="text-button notification-delete-button" type="submit">Delete</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <div class="empty-state">
+      <div class="empty-icon">&#9673;</div>
+      <h3>You’re all caught up</h3>
+      <p>New notifications will show here.</p>
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}

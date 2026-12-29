@@ -1,0 +1,10 @@
+{
+  "name": "Project Monitoring Information System",
+  "short_name": "Project Monitoring",
+  "description": "Projects, site attendance, documents, inspections, and team tasks.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#1557a0"
+}

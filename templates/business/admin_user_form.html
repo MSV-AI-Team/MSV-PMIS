@@ -1,0 +1,67 @@
+{% extends "business/base.html" %}
+{% block title %}{% if is_create %}Create user{% else %}Manage user{% endif %}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow"><a href="{% url 'admin_dashboard' %}">ADMINISTRATION</a> · <a href="{% url 'admin_user_list' %}">USERS</a></p><h1>{% if is_create %}Create user{% else %}Manage user{% endif %}</h1><p class="muted">{% if is_create %}Set up the account, app role, and any project assignments.{% else %}Update account details, role, project assignments, or sign-in access for {{ managed_user.username }}.{% endif %}</p></div>
+  <a class="button button-secondary" href="{% url 'admin_user_list' %}">Back to users</a>
+</section>
+
+<form method="post" class="admin-user-edit-form">
+  {% csrf_token %}
+  <section class="panel admin-user-form-panel">
+    <div class="panel-heading"><div><h2>Account details</h2><p class="muted">These details identify the user and control whether they can sign in.</p></div></div>
+    {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="admin-user-fields">
+      {% for field in form.visible_fields %}
+        <div class="field-wrap {% if field.field.widget.input_type == 'checkbox' %}admin-checkbox-field{% endif %}">
+          {% if field.field.widget.input_type == 'checkbox' %}<label class="admin-checkbox-label">{{ field }}<span>{{ field.label }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</span></label>
+          {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% endif %}
+          {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel admin-membership-panel">
+    <div class="panel-heading"><div><h2>Project assignments</h2><p class="muted">Choose a project and enter the user's designation on that project. Admin, Sub Admin, and Project Coordinator may have multiple active projects.</p></div></div>
+    {{ membership_formset.management_form }}
+    {% if membership_formset.non_form_errors %}<div class="alert alert-error">{{ membership_formset.non_form_errors }}</div>{% endif %}
+    <div id="admin-project-assignment-rows" class="admin-project-assignment-rows">
+      {% for assignment in membership_formset.forms %}
+        <article class="admin-project-assignment-row">
+          {% for hidden in assignment.hidden_fields %}{{ hidden }}{% endfor %}
+          {% if assignment.non_field_errors %}<div class="field-error">{{ assignment.non_field_errors }}</div>{% endif %}
+          <div class="admin-project-assignment-fields">
+            {% for field in assignment.visible_fields %}
+              <div class="field-wrap {% if field.field.widget.input_type == 'checkbox' %}admin-checkbox-field{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}<label class="admin-checkbox-label">{{ field }}<span>{{ field.label }}</span></label>
+                {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+    <template id="admin-project-assignment-empty">{% with assignment=membership_formset.empty_form %}<article class="admin-project-assignment-row">{% for hidden in assignment.hidden_fields %}{{ hidden }}{% endfor %}<div class="admin-project-assignment-fields">{% for field in assignment.visible_fields %}<div class="field-wrap {% if field.field.widget.input_type == 'checkbox' %}admin-checkbox-field{% endif %}">{% if field.field.widget.input_type == 'checkbox' %}<label class="admin-checkbox-label">{{ field }}<span>{{ field.label }}</span></label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}</div>{% endfor %}</div></article>{% endwith %}</template>
+    <button class="button button-secondary" id="admin-add-project-assignment" type="button">＋ Add another project</button>
+  </section>
+
+  <div class="form-actions admin-user-submit"><a class="button button-secondary" href="{% url 'admin_user_list' %}">Cancel</a><button class="button button-primary" type="submit">{% if is_create %}Create user{% else %}Save changes{% endif %}</button></div>
+</form>
+<script>
+  (() => {
+    const addButton = document.getElementById("admin-add-project-assignment");
+    const rows = document.getElementById("admin-project-assignment-rows");
+    const template = document.getElementById("admin-project-assignment-empty");
+    const totalForms = document.getElementById("id_projects-TOTAL_FORMS");
+    if (!addButton || !rows || !template || !totalForms) return;
+    addButton.addEventListener("click", () => {
+      const index = Number(totalForms.value);
+      const html = template.innerHTML.replaceAll("__prefix__", String(index));
+      rows.insertAdjacentHTML("beforeend", html);
+      totalForms.value = String(index + 1);
+    });
+  })();
+</script>
+{% endblock %}

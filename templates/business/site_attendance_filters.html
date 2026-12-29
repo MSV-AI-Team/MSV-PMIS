@@ -1,0 +1,29 @@
+{% if show_attendance_filters %}
+<form method="get" class="panel report-filters attendance-filters" role="search" aria-label="Filter attendance" data-live-filter>
+  <div class="field-wrap">
+    <label for="attendance-search">Employee name or role</label>
+    <input id="attendance-search" class="form-control" type="search" name="q" value="{{ attendance_search }}" placeholder="Name, username, or role">
+  </div>
+  <div class="field-wrap">
+    <label for="attendance-role">Role</label>
+    <select id="attendance-role" class="form-control" name="role">
+      <option value="">All roles</option>
+      {% for role_slug,role_name in attendance_roles %}<option value="{{ role_slug }}"{% if attendance_role == role_slug %} selected{% endif %}>{{ role_name }}</option>{% endfor %}
+    </select>
+  </div>
+  {% if can_filter_attendance_project %}
+  <div class="field-wrap">
+    <label for="attendance-project">Project</label>
+    <select id="attendance-project" class="form-control" name="project">
+      <option value="">All accessible projects</option>
+      {% for available_project in attendance_projects %}<option value="{{ available_project.pk }}"{% if attendance_project == available_project.pk|stringformat:"s" %} selected{% endif %}>{{ available_project.code }} · {{ available_project.name }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <button class="button button-primary" type="submit">Filter</button>
+  {% if has_attendance_filters %}
+    {% if project %}{% url 'project_attendance' project.pk as attendance_clear_url %}{% else %}{% url 'site_attendance_list' as attendance_clear_url %}{% endif %}
+    <a class="button button-secondary" href="{{ attendance_clear_url }}">Clear</a>
+  {% endif %}
+</form>
+{% endif %}

@@ -1,0 +1,9 @@
+<form method="get" class="panel report-filters" data-live-filter>
+  <div class="field-wrap"><label for="finance-search">Search</label><input id="finance-search" class="form-control" name="q" value="{{ filters.q }}" placeholder="Reference, project, or counterparty"></div>
+  <div class="field-wrap"><label for="finance-project">Project</label><select id="finance-project" class="form-control" name="project"><option value="">All projects</option>{% for project in projects %}<option value="{{ project.pk }}"{% if filters.project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.code }} · {{ project.name }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="finance-type">Record type</label><select id="finance-type" class="form-control" name="type"><option value="">All types</option>{% for value,label in record_types %}<option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="finance-status">Status</label><select id="finance-status" class="form-control" name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="finance-date-from">From</label><input id="finance-date-from" class="form-control" type="date" name="date_from" value="{{ filters.date_from }}"></div>
+  <div class="field-wrap"><label for="finance-date-to">To</label><input id="finance-date-to" class="form-control" type="date" name="date_to" value="{{ filters.date_to }}"></div>
+  <button class="button button-primary" type="submit">Filter</button><a class="button button-secondary" href="{% url 'finance_list' %}">Clear</a>
+</form>

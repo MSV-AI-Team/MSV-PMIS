@@ -1,0 +1,57 @@
+{% extends "business/base.html" %}
+{% block title %}Assign Monthly Project Review{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">PROJECT GOVERNANCE</p><h1>Assign Monthly Project Review</h1><p class="muted">Choose a project, reporting month, and a TL or Office Manager assigned to that project.</p></div>
+</section>
+
+<form method="post" class="panel monthly-review-assignment-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <div class="field-wrap">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+      {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+    </div>
+  {% endfor %}
+  <p class="help-text">The selected TL or Office Manager will receive a notification and complete the review.</p>
+  <div class="form-actions">
+    <a class="button button-secondary" href="{% url 'monthly_reviews' %}">Cancel</a>
+    <button class="button button-primary" type="submit">Assign review</button>
+  </div>
+</form>
+<script>
+  (() => {
+    const projectSelect = document.getElementById("id_project");
+    const assigneeSelect = document.getElementById("id_assigned_to");
+    if (!projectSelect || !assigneeSelect) return;
+    const availableOptions = Array.from(assigneeSelect.options).map((option) => option.cloneNode(true));
+    const filterAssignees = () => {
+      const projectId = projectSelect.value;
+      const previousAssignee = assigneeSelect.value;
+      assigneeSelect.replaceChildren();
+      let hasPreviousAssignee = false;
+      let candidateCount = 0;
+      availableOptions.forEach((option) => {
+        const projectIds = (option.dataset.projectIds || "").split(",");
+        if (!option.value || (projectId && projectIds.includes(projectId))) {
+          const copy = option.cloneNode(true);
+          assigneeSelect.append(copy);
+          if (copy.value) candidateCount += 1;
+          if (copy.value === previousAssignee) hasPreviousAssignee = true;
+        }
+      });
+      assigneeSelect.disabled = !projectId;
+      if (projectId && candidateCount === 0) {
+        assigneeSelect.options[0].textContent = "No TL or Office Manager assigned to this project";
+      }
+      if (hasPreviousAssignee) assigneeSelect.value = previousAssignee;
+      else assigneeSelect.value = "";
+    };
+    projectSelect.addEventListener("change", filterAssignees);
+    filterAssignees();
+  })();
+</script>
+{% endblock %}

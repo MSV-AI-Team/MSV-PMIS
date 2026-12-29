@@ -1,0 +1,73 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Review queue{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">WORKFLOW</p><h1>Review queue</h1><p class="muted">Approve submissions or return them with a note. Submitters cannot approve their own work.</p></div></section>
+
+{% if my_documents %}
+<section class="panel review-section">
+  <div class="panel-heading"><div><h2>Your documents awaiting review</h2><p class="muted">Another authorized reviewer must approve your submissions.</p></div><span class="count-chip">{{ my_documents|length }}</span></div>
+  {% for document in my_documents %}
+    <article class="review-card">
+      <div><h3>{{ document.title }}{% if document.preview_type %} <a class="small-link file-preview-link" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %}</h3><p>{{ document.original_name }} &middot; {{ document.document_type_label }} &middot; Uploaded by {{ document.owner.username }}{% if document.project %} &middot; {{ document.project.code }} &mdash; {{ document.project.name }}{% else %} &middot; Personal document{% endif %}</p><small class="muted">Uploaded {{ document.uploaded_at|date:"d M Y, H:i" }} &middot; Awaiting approval</small></div>
+    </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if can_review_documents %}
+<section class="panel review-section">
+  <div class="panel-heading"><div><h2>Documents</h2><p class="muted">Pending document uploads</p></div><span class="count-chip">{{ documents|length }}</span></div>
+    {% for document in documents %}
+      {% can_download_project_data document.project as can_download_review_document %}
+    <article class="review-card" id="review-document-{{ document.pk }}">
+      <div><h3>{% if can_download_review_document %}<a href="{% url 'document_download' document.pk %}">{{ document.title }}</a>{% else %}{{ document.title }}{% endif %}{% if document.preview_type %} <a class="small-link file-preview-link" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %}</h3><p>{{ document.original_name }} &middot; {{ document.document_type_label }} &middot; Uploaded by {{ document.owner.username }}{% if document.project %} &middot; {{ document.project.code }} &mdash; {{ document.project.name }}{% endif %}</p><small class="muted">{{ document.uploaded_at|date:"d M Y, H:i" }}</small></div>
+      <form method="post" action="{% url 'review_decision' 'document' document.pk %}" class="review-actions">
+        {% csrf_token %}<div class="field-wrap"><label for="document-comment-{{ document.pk }}">Review note</label><textarea class="form-control" id="document-comment-{{ document.pk }}" name="comment" maxlength="1000" rows="2" placeholder="Optional note for the submitter"></textarea></div>
+        <div class="review-decision-buttons"><button class="button button-success" type="submit" name="decision" value="approve">Approve</button><button class="button button-danger" type="submit" name="decision" value="return">Request changes</button></div>
+      </form>
+    </article>
+  {% empty %}<div class="empty-state compact"><p>No documents from other users are waiting for your review.</p></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if not can_review_documents %}
+  {% if can_review_inspections or can_review_tasks %}
+  <section class="panel review-section"><h2>Document review</h2><p class="muted">Admin, Sub Admin, Office Manager, and TL roles can review documents. Your role can still review the other submission types available below.</p></section>
+  {% endif %}
+{% endif %}
+
+{% if can_review_inspections %}
+<section class="panel review-section">
+  <div class="panel-heading"><div><h2>Inspections</h2><p class="muted">Pending inspection records</p></div><span class="count-chip">{{ inspections|length }}</span></div>
+  {% for inspection in inspections %}
+    <article class="review-card" id="review-inspection-{{ inspection.pk }}">
+      <div><h3><a href="{% url 'inspection_detail' inspection.pk %}">{{ inspection.title }}</a></h3><p>{{ inspection.project.code }} &mdash; {{ inspection.project.name }} &middot; {{ inspection.stage.name|default:"No stage" }} &middot; {{ inspection.get_status_display }} &middot; Submitted by {{ inspection.inspector.get_full_name|default:inspection.inspector.username }}</p><small class="muted">{{ inspection.created_at|date:"d M Y, H:i" }}</small></div>
+      <form method="post" action="{% url 'review_decision' 'inspection' inspection.pk %}" class="review-actions">
+        {% csrf_token %}<div class="field-wrap"><label for="inspection-comment-{{ inspection.pk }}">Review note</label><textarea class="form-control" id="inspection-comment-{{ inspection.pk }}" name="comment" maxlength="1000" rows="2" placeholder="Optional note for the submitter"></textarea></div>
+        <div class="review-decision-buttons"><button class="button button-success" type="submit" name="decision" value="approve">Approve</button><button class="button button-danger" type="submit" name="decision" value="return">Request changes</button></div>
+      </form>
+    </article>
+  {% empty %}<div class="empty-state compact"><p>No inspections are waiting for review.</p></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if can_review_tasks %}
+<section class="panel review-section">
+  <div class="panel-heading"><div><h2>Task completions</h2><p class="muted">Tasks marked complete by project team members</p></div><span class="count-chip">{{ tasks|length }}</span></div>
+  {% for task in tasks %}
+    <article class="review-card" id="review-task-{{ task.pk }}">
+      <div><h3><a href="{% url 'project_detail' task.project_id %}">{{ task.title }}</a></h3><p>{{ task.project.code }} &mdash; {{ task.project.name }} &middot; Submitted by {% if task.completion_submitted_by %}{{ task.completion_submitted_by.get_full_name|default:task.completion_submitted_by.username }}{% else %}Team member{% endif %} &middot; {{ task.completion_percent }}% complete</p><small class="muted">{{ task.completion_submitted_at|date:"d M Y, H:i" }}</small></div>
+      <form method="post" action="{% url 'review_decision' 'task' task.pk %}" class="review-actions">
+        {% csrf_token %}<div class="field-wrap"><label for="task-comment-{{ task.pk }}">Review note</label><textarea class="form-control" id="task-comment-{{ task.pk }}" name="comment" maxlength="1000" rows="2" placeholder="Optional note for the submitter"></textarea></div>
+        <div class="review-decision-buttons"><button class="button button-success" type="submit" name="decision" value="approve">Approve</button><button class="button button-danger" type="submit" name="decision" value="return">Request changes</button></div>
+      </form>
+    </article>
+  {% empty %}<div class="empty-state compact"><p>No task completions are waiting for review.</p></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if not can_review_documents and not can_review_inspections and not can_review_tasks %}
+<section class="panel"><div class="empty-state"><h3>Review access is not assigned</h3><p>Your role does not currently include approval permissions.</p></div></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "business/base.html" %}
+{% block title %}Inspection stages & checklist{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{% url 'project_list' %}">Projects</a><span>/</span><a href="{% url 'project_detail' project.pk %}">{{ project.code }}</a><span>/</span><span>Inspection setup</span></div>
+<section class="page-heading"><div><p class="eyebrow">{{ project.code }} · QUALITY</p><h1>Inspection stages & checklist</h1><p class="muted">Add project inspection stages and checklist items used on inspections.</p></div></section>
+
+<div class="content-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Add a stage</h2><p class="muted">Stages organize inspections for this project.</p></div></div>
+    <form method="post" class="stack-form">
+      {% csrf_token %}<input type="hidden" name="action" value="add_stage">
+      {% for field in stage_form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+      {% if stage_form.non_field_errors %}<div class="alert alert-error">{{ stage_form.non_field_errors }}</div>{% endif %}
+      <button class="button button-primary" type="submit">Add stage</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Add a checklist item</h2><p class="muted">Choose the stage where the item should appear.</p></div></div>
+    {% if stages %}
+    <form method="post" class="stack-form">
+      {% csrf_token %}<input type="hidden" name="action" value="add_checklist_item">
+      {% for field in checklist_form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+      {% if checklist_form.non_field_errors %}<div class="alert alert-error">{{ checklist_form.non_field_errors }}</div>{% endif %}
+      <button class="button button-primary" type="submit">Add checklist item</button>
+    </form>
+    {% else %}<div class="empty-state compact"><p>Create a stage before adding checklist items.</p></div>{% endif %}
+  </section>
+</div>
+
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Current stages and checklist</h2><p class="muted">These checklist items are available when recording an inspection.</p></div></div>
+  {% for stage in stages %}
+    <section class="review-section">
+      <h3>{{ stage.position }}. {{ stage.name }}</h3>
+      {% if stage.checklist_items.all %}<ol>{% for item in stage.checklist_items.all %}<li>{{ item.text }}{% if not item.required %} <small class="muted">(optional)</small>{% endif %}</li>{% endfor %}</ol>{% else %}<p class="muted">No checklist items in this stage yet.</p>{% endif %}
+    </section>
+  {% empty %}<div class="empty-state compact"><p>No inspection stages have been added to this project.</p></div>{% endfor %}
+  <a class="button button-secondary" href="{% url 'project_detail' project.pk %}">Back to project</a>
+</section>
+{% endblock %}

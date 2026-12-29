@@ -1,0 +1,157 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#073a9a">
+  <link rel="icon" href="{% static 'business/favicon.ico' %}" type="image/x-icon">
+  <title>Sign in · {{ company_name }}</title>
+  <link rel="stylesheet" href="{% static 'business/app.css' %}?v=20261210-login-hover-2">
+</head>
+<body class="login-page">
+  <main class="login-layout">
+    <section class="login-visual" aria-label="MSV Project Monitoring Information System">
+      <div class="login-visual-ribbon" aria-hidden="true"></div>
+      <header class="login-brand-lockup">
+        <img class="login-brand-logo" src="{% static 'business/logo.png' %}" alt="MSV logo">
+        <span class="login-brand-divider" aria-hidden="true"></span>
+        <div class="login-brand-copy">
+          <strong class="login-brand-acronym">PMIS</strong>
+          <span class="login-brand-underline" aria-hidden="true"></span>
+          <h2>Project Monitoring<br class="login-brand-break"> Information System</h2>
+        </div>
+      </header>
+
+      <div class="login-feature-list" aria-label="System features">
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20h24l-2-7a4 4 0 0 0-4-3H11a4 4 0 0 0-4 3zM4 20v4h24v-4M9 24v3m14-3v3M10 15h4m4 0h4"/><circle cx="9" cy="20" r="2"/><circle cx="23" cy="20" r="2"/></svg><strong>Project<br>Monitoring</strong></div>
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27h24M7 23v-6m6 6V12m6 11V8m6 15V4M5 13l7-5 6 2 9-7"/><path d="M22 3h5v5"/></svg><strong>Progress<br>Monitoring</strong></div>
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="11" cy="8" rx="6" ry="3"/><path d="M5 8v5c0 2 3 3 6 3s6-1 6-3V8m-12 5c0 2 3 3 6 3m-6-3v5c0 2 3 3 6 3m-6-3c0 2 3 3 6 3m4-11c1-2 4-3 7-2s5 2 5 4-2 3-5 3h-2m7-3v5c0 2-2 3-5 3h-2"/></svg><strong>Finance<br>&amp; Billing</strong></div>
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 5H5v23h22V5h-4M11 3h10v5H11zM10 16l4 4 8-9"/></svg><strong>Inspections<br>&amp; Compliance</strong></div>
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h11l3 4h12v14H3zM3 9V6h10l3 3"/></svg><strong>Documents<br>&amp; Approvals</strong></div>
+        <div class="login-feature"><svg class="login-feature-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27V17h5v10m4 0V10h5v17m4 0V5h5v22M3 27h27"/></svg><strong>Reports<br>&amp; Analytics</strong></div>
+      </div>
+
+      <div class="login-scenery" aria-hidden="true">
+        <svg viewBox="0 0 1200 650" preserveAspectRatio="xMidYMax slice" role="presentation">
+          <defs>
+            <linearGradient id="login-sky" x2="0" y2="1"><stop stop-color="#d9f1ff"/><stop offset=".55" stop-color="#f5fbff"/><stop offset="1" stop-color="#b8d9de"/></linearGradient>
+            <linearGradient id="login-hill-back" x2="0" y2="1"><stop stop-color="#71a78b"/><stop offset="1" stop-color="#326e57"/></linearGradient>
+            <linearGradient id="login-hill-front" x2="0" y2="1"><stop stop-color="#3a8158"/><stop offset="1" stop-color="#145239"/></linearGradient>
+            <linearGradient id="login-bridge" x2="0" y2="1"><stop stop-color="#f3f5f3"/><stop offset="1" stop-color="#aebbc1"/></linearGradient>
+            <linearGradient id="login-train" x2="0" y2="1"><stop stop-color="#ff9a32"/><stop offset="1" stop-color="#ed4e1f"/></linearGradient>
+            <filter id="login-mist"><feGaussianBlur stdDeviation="18"/></filter>
+          </defs>
+          <path fill="url(#login-sky)" d="M0 0h1200v650H0z"/>
+          <g fill="#fff" opacity=".68" filter="url(#login-mist)">
+            <ellipse cx="210" cy="210" rx="250" ry="46"/><ellipse cx="890" cy="170" rx="290" ry="54"/><ellipse cx="550" cy="285" rx="420" ry="38"/>
+          </g>
+          <path fill="#b6d1c5" d="M0 324 116 248l88 36 152-132 125 110 133-163 131 142 127-102 133 107 122-79 173 128v355H0z"/>
+          <path fill="url(#login-hill-back)" d="M0 380q140-150 285-32t270-28q142-159 301-33t344-48v411H0z"/>
+          <path fill="#518562" d="M0 438q160-130 306-43t283-25q177-126 330-12t281-28v320H0z"/>
+          <path fill="url(#login-hill-front)" d="M0 495q165-107 325-36t311-42q162-104 313-12t251-34v279H0z"/>
+          <g fill="#214f3b" opacity=".8">
+            <path d="m36 470 32-93 32 93h-21l34 44H22l34-44zm98-8 26-76 27 76h-18l27 37h-71l28-37zm107 27 37-105 37 105h-24l34 48h-94l35-48zm664-51 30-88 31 88h-20l29 42h-78l29-42zm94 21 38-108 39 108h-26l36 50h-98l37-50zm111-4 29-82 30 82h-19l27 38h-75l27-38z"/>
+          </g>
+          <g fill="#2c6848" opacity=".92">
+            <path d="m190 566 45-129 45 129h-30l43 56h-115l43-56zm136 34 35-100 36 100h-24l34 48h-91l34-48zm615-51 43-122 44 122h-29l40 54h-110l40-54zm129 33 36-102 37 102h-24l34 46h-92l34-46z"/>
+          </g>
+          <path d="M0 594q250-120 484-24t443-23q142-65 273-30v133H0z" fill="#173f32" opacity=".65"/>
+          <!-- curved railway viaduct -->
+          <path d="M310 650Q470 530 613 468T934 342q145-45 266-42v68q-154-7-245 28Q795 475 654 539T382 650z" fill="url(#login-bridge)"/>
+          <path d="M340 650Q502 536 633 482t311-124q140-47 256-43" fill="none" stroke="#667d88" stroke-width="10"/>
+          <path d="M354 650Q515 544 642 493t307-126q141-46 251-42" fill="none" stroke="#344e5e" stroke-width="5"/>
+          <g stroke="#778994" stroke-width="8" opacity=".9">
+            <path d="m422 586 23 54m60-101 18 64m60-109 14 67m60-111 10 69m62-113 8 66m61-110 4 63m59-104 2 60m59-92 1 50"/>
+          </g>
+          <g fill="#d5dde0" opacity=".92">
+            <path d="m468 650 18-76 26-12-5 88zm141 0 5-96 25-12-1 108zm129-65 30-11-3 76h-24zm151-69 31-9-1 80h-25zm141-43 31-7v74h-25z"/>
+          </g>
+          <!-- orange passenger train on the curve -->
+          <g transform="translate(646 427) rotate(-18)">
+            <rect x="-112" y="-31" width="220" height="52" rx="16" fill="url(#login-train)" stroke="#cf431d" stroke-width="4"/>
+            <path d="M62-30h28q26 0 30 26v25H62z" fill="#e95622" stroke="#c83b1d" stroke-width="4"/>
+            <path d="M75-22h24q13 0 16 17H75z" fill="#173a53"/>
+            <g fill="#16415c"><rect x="-87" y="-20" width="31" height="20" rx="3"/><rect x="-43" y="-20" width="31" height="20" rx="3"/><rect x="1" y="-20" width="31" height="20" rx="3"/><rect x="45" y="-20" width="20" height="20" rx="3"/></g>
+            <path d="M-101 9h207" stroke="#fff1d7" stroke-width="6" opacity=".95"/>
+            <g fill="#263c46"><circle cx="-70" cy="25" r="8"/><circle cx="60" cy="25" r="8"/></g>
+          </g>
+          <path d="M0 606q200-110 398-31" fill="none" stroke="#89ba9a" stroke-width="3" opacity=".6"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="login-form-panel" aria-label="Sign in">
+      <div class="login-card" aria-labelledby="login-title">
+        <p class="login-card-kicker">MSV INC. · PROJECT PORTAL</p>
+        <h1 id="login-title" class="login-welcome">Welcome to MSV <span>PMIS</span></h1>
+        <p class="login-description">Sign in to monitor railway projects, tasks, finance, and reports.</p>
+        {% if form.errors %}<div class="alert alert-error login-error" role="alert">The username or password was not recognized. Check your details and try again.</div>{% endif %}
+        <form method="post" class="login-form" aria-label="Sign in">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <label class="login-input-wrap" for="id_username">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path></svg>
+            <span class="visually-hidden">Username</span>
+            <input type="text" name="username" id="id_username" autocomplete="username" placeholder="Email Address / User Name" value="{{ form.username.value|default:'' }}" required autofocus>
+          </label>
+          <label class="login-input-wrap" for="id_password">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><path d="M12 14v3"></path></svg>
+            <span class="visually-hidden">Password</span>
+            <input type="password" name="password" id="id_password" autocomplete="current-password" placeholder="Password" required>
+            <button class="login-password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+              <svg class="login-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <svg class="login-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"></path></svg>
+            </button>
+          </label>
+          <div class="login-options">
+            <label class="login-remember"><input type="checkbox" name="remember_me" checked><span>Remember me</span></label>
+            <button class="login-help" type="button" data-open-password-help>Forgot Password?</button>
+          </div>
+          <button class="button button-primary button-wide login-submit" type="submit">Sign In <span aria-hidden="true">&#8594;</span></button>
+        </form>
+        <div class="login-rail-art" aria-hidden="true">
+          <svg viewBox="0 0 520 105" preserveAspectRatio="none">
+            <path d="M0 42C66 11 119 21 166 37c50 17 83 12 139-8 75-28 144-16 215 9v67H0Z" fill="#edf7ff"></path>
+            <path d="M0 66c67-25 118-24 173-8 55 16 102 12 154-9 75-31 128-21 193 0v56H0Z" fill="#d8ecff"></path>
+            <path d="M55 105c67-28 137-47 213-58 69-10 128-19 193-47" fill="none" stroke="#3f8cdb" stroke-width="4"></path>
+            <path d="M112 105c63-26 126-42 194-53 63-10 113-19 167-41" fill="none" stroke="#145db9" stroke-width="3"></path>
+            <path d="m104 92 30 7m-5-18 32 6m-5-17 34 5m-2-16 36 3m3-16 36 1m12-16 36-4m12-14 33-7" fill="none" stroke="#78b6ee" stroke-width="3" stroke-linecap="round"></path>
+          </svg>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="login-help-dialog" id="password-help-dialog" {% if show_password_help %}open{% endif %} aria-labelledby="password-help-title">
+    <div class="login-help-dialog-heading"><div><p class="eyebrow">ACCOUNT SUPPORT</p><h2 id="password-help-title">Request password help</h2></div><button class="login-dialog-close" type="button" data-close-password-help aria-label="Close">&times;</button></div>
+    <p class="login-help-dialog-copy">Send a message to Admin. You’ll receive a private conversation link to continue the discussion. Never include a current or new password.</p>
+    <form method="post" action="{% url 'password_help_request' %}" class="login-help-form">
+      {% csrf_token %}
+      <div class="field-wrap"><label for="id_help_identifier">Username or email address</label><input class="form-control" id="id_help_identifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="Enter your username or account email" value="{{ password_help_form.identifier.value|default:'' }}" required>{% for error in password_help_form.identifier.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field-wrap"><label for="id_help_message">Message to Admin</label><textarea class="form-control" id="id_help_message" name="message" rows="4" maxlength="2000" placeholder="Explain that you need help changing or resetting your password." required>{{ password_help_form.message.value|default:'' }}</textarea><small class="help-text">Do not include a current or new password.</small>{% for error in password_help_form.message.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      {% for error in password_help_form.non_field_errors %}<div class="alert alert-error">{{ error }}</div>{% endfor %}
+      <div class="login-help-dialog-actions"><button class="button button-secondary" type="button" data-close-password-help>Cancel</button><button class="button button-primary" type="submit">Send to Admin</button></div>
+    </form>
+  </dialog>
+  <script>
+    const passwordInput = document.getElementById("id_password");
+    const passwordToggle = document.querySelector(".login-password-toggle");
+    passwordToggle?.addEventListener("click", () => {
+      const showPassword = passwordInput.type === "password";
+      passwordInput.type = showPassword ? "text" : "password";
+      passwordToggle.setAttribute("aria-label", showPassword ? "Hide password" : "Show password");
+      passwordToggle.setAttribute("aria-pressed", String(showPassword));
+    });
+    const helpDialog = document.getElementById("password-help-dialog");
+    document.querySelector("[data-open-password-help]")?.addEventListener("click", () => helpDialog?.showModal());
+    document.querySelectorAll("[data-close-password-help]").forEach((button) => {
+      button.addEventListener("click", () => helpDialog?.close());
+    });
+    if (helpDialog?.hasAttribute("open")) {
+      helpDialog.removeAttribute("open");
+      helpDialog.showModal();
+    }
+  </script>
+</body>
+</html>

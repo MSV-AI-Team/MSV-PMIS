@@ -1,0 +1,11 @@
+{% if document.project_id %}
+  <details class="document-report">
+    <summary class="small-link">Report wrong</summary>
+    <form method="post" action="{% url 'document_report_wrong' document.pk %}" class="document-report-form">
+      {% csrf_token %}
+      <label class="help-text" for="document-report-reason-{{ document.pk }}">What is wrong? (optional)</label>
+      <textarea id="document-report-reason-{{ document.pk }}" class="form-control" name="reason" rows="2" maxlength="500" placeholder="Add details for Admin"></textarea>
+      <button class="button button-secondary button-small" type="submit">Send report</button>
+    </form>
+  </details>
+{% endif %}

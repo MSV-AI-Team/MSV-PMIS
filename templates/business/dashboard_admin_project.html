@@ -1,0 +1,106 @@
+{% load access_tags %}
+<article class="admin-dashboard-project">
+  <div class="panel-heading project-dashboard-heading">
+    <div>
+      <p class="eyebrow">{{ dashboard_project.code }} · PROJECT OVERVIEW</p>
+      <h2>{{ dashboard_project.name }}</h2>
+      <p class="muted">{{ dashboard_project.client_name|default:"No client listed" }} · {% if dashboard_project|is_overdue %}<span class="status-inline-overdue">Overdue - {{ dashboard_project.get_status_display }}</span>{% else %}<span class="status-inline-{{ dashboard_project.status }}">{{ dashboard_project.get_status_display }}</span>{% endif %}</p>
+    </div>
+    <a class="button button-secondary button-small" href="{% url 'project_detail' dashboard_project.pk %}">Open project</a>
+  </div>
+
+  <section class="project-layout-section">
+    <div class="panel-heading"><div><h3>Layout diagram</h3><p class="muted">Project layout and alignment</p></div></div>
+    {% can_download_project_data dashboard_project as can_download_layout %}
+    {% if dashboard_project.layout_diagram %}
+      {% url 'project_layout_diagram' dashboard_project.pk as layout_url %}
+      {% if dashboard_project.layout_diagram_preview_type == "image" %}
+        <a class="project-layout-image-link" href="{{ layout_url }}?preview=1" data-file-preview data-preview-type="image" data-preview-name="{{ dashboard_project.code }} layout diagram">
+          <img class="project-layout-image" src="{{ layout_url }}?preview=1" alt="{{ dashboard_project.name }} layout diagram">
+          <span>Open layout preview</span>
+        </a>
+      {% elif dashboard_project.layout_diagram_preview_type %}
+        <a class="button button-secondary" href="{{ layout_url }}?preview=1" data-file-preview data-preview-type="{{ dashboard_project.layout_diagram_preview_type }}" data-preview-name="{{ dashboard_project.code }} layout diagram">Preview layout diagram</a>
+      {% else %}
+        <p class="muted">This layout file cannot be previewed in the app.</p>
+      {% endif %}
+      {% if can_download_layout %}<a class="small-link dashboard-layout-download" href="{{ layout_url }}">Download layout diagram</a>{% endif %}
+    {% else %}<p class="muted">No layout diagram has been uploaded yet.</p>{% endif %}
+  </section>
+
+  <div class="project-meta-grid dashboard-project-meta">
+    <div><small>Project cost</small><strong>{{ dashboard_project.cost|indian_cost }}</strong></div>
+    <div><small>Division</small><strong>{{ dashboard_project.division|default:"Not set" }}</strong></div>
+    <div><small>Total length</small><strong>{% if dashboard_project.total_length_km is None %}Not set{% else %}{{ dashboard_project.total_length_km|floatformat:"-3" }} km{% endif %}</strong></div>
+    <div><small>Start date</small><strong>{{ dashboard_project.start_date|date:"d M Y"|default:"Not set" }}</strong></div>
+    <div><small>Due date</small><strong class="{% if dashboard_project|is_overdue %}due-date-overdue{% endif %}">{% if dashboard_project|is_overdue %}Overdue - {% endif %}{{ dashboard_project.due_date|date:"d M Y"|default:"Not set" }}</strong></div>
+    <div><small>Status</small><strong>{% if dashboard_project|is_overdue %}<span class="status-inline-overdue">Overdue - {{ dashboard_project.get_status_display }}</span>{% else %}<span class="status-inline-{{ dashboard_project.status }}">{{ dashboard_project.get_status_display }}</span>{% endif %}</strong></div>
+  </div>
+
+  <div class="project-progress-overview">
+    <div class="report-progress">
+      <div class="report-progress-label"><span>Overall physical progress</span><strong>{{ dashboard_project.physical_completion_percent }}%</strong></div>
+      <div class="report-progress-track"><span style="width: {{ dashboard_project.physical_completion_percent }}%"></span></div>
+    </div>
+    <div class="report-progress">
+      <div class="report-progress-label"><span>Overall financial progress</span><strong>{{ dashboard_project.financial_completion_percent }}%</strong></div>
+      <div class="report-progress-track report-progress-financial"><span style="width: {{ dashboard_project.financial_completion_percent }}%"></span></div>
+    </div>
+  </div>
+
+  <div class="project-dashboard-details">
+    <section class="project-dashboard-section">
+      <h3>Project scope</h3>
+      {% if dashboard_project.scope_of_work %}<p>{{ dashboard_project.scope_of_work|numbered_lines }}</p>{% else %}<p class="muted">Project scope has not been added yet.</p>{% endif %}
+    </section>
+    <section class="project-dashboard-section">
+      <h3>Salient issues</h3>
+      {% if dashboard_project.salient_issues %}<p>{{ dashboard_project.salient_issues|numbered_lines }}</p>{% else %}<p class="muted">No salient issues have been recorded.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="project-salient-features">
+    <details class="project-feature-curtain">
+      <summary><span>Salient Features</span><span class="project-feature-curtain-hint">Click to view items and details</span></summary>
+      <div class="project-feature-curtain-panel"><div class="project-feature-curtain-panel-inner">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>S.No.</th><th>Item</th><th>Details</th></tr></thead>
+            <tbody>
+              {% for feature in dashboard_project.salient_features.all %}
+                <tr><td>{{ forloop.counter }}</td><td>{{ feature.item|linebreaksbr }}</td><td>{{ feature.details|linebreaksbr }}</td></tr>
+              {% empty %}
+                <tr><td colspan="3" class="muted">No salient features have been added yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div></div>
+    </details>
+  </section>
+
+  <section class="project-stretches-section">
+    <div class="panel-heading"><div><h3>Project stretches</h3><p class="muted">Physical and financial progress by stretch</p></div></div>
+    <div class="project-stretch-list">
+      {% for stretch in dashboard_project.stretches.all %}
+        <article class="project-stretch-card">
+          <h3>{{ stretch.name }}</h3>
+          {% if stretch.has_length %}<p class="project-stretch-length"><strong>Length:</strong> {{ stretch.length_km|floatformat:"-3" }} km</p>{% endif %}
+          {% if stretch.scope_of_work %}<p class="project-stretch-scope">{{ stretch.scope_of_work|linebreaksbr }}</p>{% endif %}
+          <div class="project-stretch-progress">
+            <div class="report-progress">
+              <div class="report-progress-label"><span>Physical</span><strong>{{ stretch.physical_completion_percent }}%</strong></div>
+              <div class="report-progress-track"><span style="width: {{ stretch.physical_completion_percent }}%"></span></div>
+            </div>
+            <div class="report-progress">
+              <div class="report-progress-label"><span>Financial</span><strong>{{ stretch.financial_completion_percent }}%</strong></div>
+              <div class="report-progress-track report-progress-financial"><span style="width: {{ stretch.financial_completion_percent }}%"></span></div>
+            </div>
+          </div>
+          {% if stretch.salient_issues %}<div class="project-stretch-issues"><strong>Issues</strong><p>{{ stretch.salient_issues|linebreaksbr }}</p></div>{% endif %}
+        </article>
+      {% empty %}<p class="muted">No project stretches have been added yet.</p>{% endfor %}
+    </div>
+  </section>
+
+</article>

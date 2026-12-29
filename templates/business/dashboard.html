@@ -1,0 +1,314 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="dashboard-page">
+<section class="page-heading dashboard-hero">
+  <div>
+    <p class="eyebrow">OVERVIEW{% if role %} · {{ role.name|upper }}{% endif %}</p>
+    <h1>{% if single_project_dashboard %}Welcome, {{ request.user.first_name|default:request.user.username }}{% elif dashboard_project %}Project Overview{% elif multi_project_dashboard %}Welcome back, {{ request.user.first_name|default:request.user.username }}{% else %}Good day, {{ request.user.first_name|default:request.user.username }}{% endif %}</h1>
+    <p class="muted">{% if dashboard_project %}{{ dashboard_project.name }} · {{ dashboard_project.code }}{% elif multi_project_dashboard %}Your project portfolio at a glance. Choose a project to open its workspace.{% else %}Here’s what needs your attention today.{% endif %}</p>
+  </div>
+  <div class="date-chip">{% now "D, d M Y" %}</div>
+</section>
+
+{% if show_dashboard_stats %}
+<section class="stat-grid{% if multi_project_dashboard %} stat-grid-projects-only{% endif %}">
+  {% if multi_project_dashboard %}
+  <article class="stat-card portfolio-stat-card"><div class="stat-label">Projects in portfolio</div><div class="stat-value">{{ project_count }}</div><div class="stat-note">Projects available to your account</div><div class="stat-icon violet">▦</div></article>
+  <article class="stat-card portfolio-stat-card"><div class="stat-label">Active projects</div><div class="stat-value">{{ active_project_count }}</div><div class="stat-note">Currently in progress</div><div class="stat-icon blue">✓</div></article>
+  {% else %}
+  <article class="stat-card"><div class="stat-label">My projects</div><div class="stat-value">{{ project_count }}</div><div class="stat-note">{{ active_project_count }} active</div><div class="stat-icon violet">▦</div></article>
+  <article class="stat-card"><div class="stat-label">Assigned tasks</div><div class="stat-value">{{ my_task_count }}</div><div class="stat-note">Across your projects</div><div class="stat-icon blue">✓</div></article>
+  <article class="stat-card"><div class="stat-label">Open tasks</div><div class="stat-value">{{ pending_task_count }}</div><div class="stat-note">Ready for your attention</div><div class="stat-icon amber">◷</div></article>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="content-grid dashboard-content-grid">
+  {% if multi_project_dashboard and not dashboard_project %}
+  <section class="panel dashboard-project-picker-panel">
+    <div class="panel-heading"><div><p class="eyebrow">PROJECT PORTFOLIO</p><h2>Choose a project</h2><p class="muted">Search, select, or open a project card to view its dashboard.</p></div><a class="button button-secondary button-small" href="{% url 'project_list' %}">Manage project list <span>→</span></a></div>
+    {% if dashboard_projects %}
+      <div class="dashboard-project-picker-controls">
+      <form method="get" action="{% url 'dashboard' %}" class="dashboard-project-search-form">
+        <div class="field-wrap dashboard-project-search-wrap">
+          <label for="dashboard-project-search">Search project name or code</label>
+          <input class="form-control" id="dashboard-project-search" name="project_search" type="search" value="{{ project_search }}" placeholder="Search project name or code" autocomplete="off">
+        </div>
+        <button class="button button-primary dashboard-project-submit" type="submit">Search</button>
+      </form>
+      <form method="get" action="{% url 'dashboard' %}" class="dashboard-project-picker">
+        <div class="field-wrap dashboard-project-select-wrap">
+          <label for="dashboard-project-select">Select a project</label>
+          <select class="form-control" id="dashboard-project-select" name="project" required>
+            <option value="">Select a project</option>
+            {% for project in dashboard_projects %}<option value="{{ project.pk }}">{{ project.code }} · {{ project.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="button button-primary dashboard-project-submit" type="submit">Open project</button>
+      </form>
+      </div>
+      {% if project_search %}
+        <div class="dashboard-project-search-results">
+          {% if dashboard_search_result_count == 0 %}
+            <p class="alert alert-info">No projects match “{{ project_search }}”. Try a different name or code.</p>
+          {% elif dashboard_search_result_count == 1 %}
+            <p class="help-text">One matching project found. Its dashboard is shown below.</p>
+          {% else %}
+            <p class="help-text">{{ dashboard_search_result_count }} matching projects. Choose one to open its dashboard:</p>
+            <div class="dashboard-project-all-list dashboard-project-search-results-list">
+              {% for project in dashboard_search_results %}
+                <a class="dashboard-project-list-item" href="{% url 'dashboard' %}?project={{ project.pk }}"><span class="dashboard-project-code">{{ project.code }}</span><strong>{{ project.name }}</strong>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</a>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if project_selection_invalid %}<p class="alert alert-info">That project is not available to your account. Choose one of the listed projects.</p>{% endif %}
+      <div class="dashboard-portfolio-heading"><div><h3>Available projects</h3><span>{{ dashboard_projects|length }} projects</span></div></div>
+      <div class="dashboard-portfolio-grid">
+        {% for project in dashboard_projects|slice:":4" %}
+          <a class="dashboard-portfolio-card" href="{% url 'dashboard' %}?project={{ project.pk }}">
+            <div class="dashboard-portfolio-card-top"><span class="dashboard-project-code">{{ project.code }}</span>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</div>
+            <h3>{{ project.name }}</h3><p>{{ project.client_name|default:"Project details" }}</p>
+            <div class="dashboard-portfolio-progress"><div><span>Physical</span><strong>{{ project.physical_completion_percent }}%</strong></div><div class="report-progress-track"><span style="width:{{ project.physical_completion_percent }}%"></span></div></div>
+            <div class="dashboard-portfolio-progress financial"><div><span>Financial</span><strong>{{ project.financial_completion_percent }}%</strong></div><div class="report-progress-track report-progress-financial"><span style="width:{{ project.financial_completion_percent }}%"></span></div></div>
+            <span class="dashboard-portfolio-open">Open project overview <span aria-hidden="true">→</span></span>
+          </a>
+        {% endfor %}
+      </div>
+      {% if dashboard_projects|length > 4 %}
+        <button class="button button-secondary dashboard-project-show-all" id="dashboard-project-show-all" type="button" aria-expanded="false">See all projects ({{ dashboard_projects|length }})</button>
+        <div class="dashboard-project-all-list" id="dashboard-project-all-list" hidden>
+          {% for project in dashboard_projects|slice:"4:" %}
+            <a class="dashboard-project-list-item" href="{% url 'dashboard' %}?project={{ project.pk }}"><span class="dashboard-project-code">{{ project.code }}</span><strong>{{ project.name }}</strong>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="empty-state compact"><p>No projects are currently available to your account.</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if single_project_dashboard or dashboard_project %}
+  <section class="panel panel-wide project-dashboard-panel">
+    {% if dashboard_project %}
+      <div class="panel-heading project-dashboard-heading">
+        <div>
+          <p class="eyebrow">{{ dashboard_project.code }} · PROJECT OVERVIEW</p>
+          <h2>{{ dashboard_project.name }}</h2>
+          <p class="muted">{{ dashboard_project.client_name|default:"No client listed" }} · {{ dashboard_project.get_status_display }}</p>
+        </div>
+        <div class="dashboard-project-actions">
+          {% if multi_project_dashboard %}<a class="button button-secondary button-small" href="{% url 'dashboard' %}">Change project</a>{% endif %}
+          {% if dashboard_actions.manage_overview %}<a class="button button-secondary button-small" href="{% url 'project_overview_update' dashboard_project.pk %}">Edit project overview</a>{% endif %}
+          {% if dashboard_actions.update_progress %}<a class="button button-secondary button-small" href="{% url 'project_progress_update' dashboard_project.pk %}">Update progress</a>{% endif %}
+          {% if dashboard_actions.create_task %}<a class="button button-secondary button-small" href="{% url 'task_create' dashboard_project.pk %}">New task</a>{% endif %}
+          {% if dashboard_actions.create_document %}<a class="button button-secondary button-small" href="{% url 'document_create' %}?project={{ dashboard_project.pk }}">Upload document</a>{% endif %}
+          {% if dashboard_actions.create_inspection %}<a class="button button-secondary button-small" href="{% url 'inspection_create' dashboard_project.pk %}">New inspection</a>{% endif %}
+          {% if dashboard_actions.manage_inspections %}<a class="button button-secondary button-small" href="{% url 'project_inspection_setup' dashboard_project.pk %}">Stages &amp; checklist</a>{% endif %}
+          {% if dashboard_actions.view_attendance %}<a class="button button-secondary button-small" href="{% url 'project_attendance' dashboard_project.pk %}">Attendance</a>{% endif %}
+          {% if dashboard_actions.create_finance %}<a class="button button-secondary button-small" href="{% url 'finance_create' %}?project={{ dashboard_project.pk }}">Add finance</a>{% endif %}
+          <a class="button button-secondary button-small" href="{% url 'project_detail' dashboard_project.pk %}">Open project</a>
+        </div>
+      </div>
+
+      {% can_download_project_data dashboard_project as can_download_layout %}
+      <div class="project-overview-summary" aria-label="Project summary">
+        <div class="project-overview-summary-item"><small>Project cost</small><strong>{{ dashboard_project.cost|indian_cost }}</strong></div>
+        <div class="project-overview-summary-item"><small>Division</small><strong>{{ dashboard_project.division|default:"Not set" }}</strong></div>
+        <div class="project-overview-summary-item"><small>Total length</small><strong>{% if dashboard_project.total_length_km is None %}Not set{% else %}{{ dashboard_project.total_length_km|floatformat:"-3" }} km{% endif %}</strong></div>
+        <div class="project-overview-summary-item project-overview-progress"><small>Physical progress</small><strong>{{ dashboard_project.physical_completion_percent }}%</strong><div class="report-progress-track"><span style="width: {{ dashboard_project.physical_completion_percent }}%"></span></div></div>
+        <div class="project-overview-summary-item project-overview-progress"><small>Financial progress</small><strong>{{ dashboard_project.financial_completion_percent }}%</strong><div class="report-progress-track report-progress-financial"><span style="width: {{ dashboard_project.financial_completion_percent }}%"></span></div></div>
+      </div>
+
+      <section class="project-overview-sections" data-project-overview>
+        <p class="project-overview-instruction">Choose a section to view its details. Select it again to close.</p>
+        <div class="project-overview-section-index" role="group" aria-label="Project sections">
+          {% if dashboard_project_sections.scope %}<button class="project-overview-chip" type="button" data-project-overview-toggle="scope" aria-expanded="false" aria-controls="dashboard-overview-scope">Project Scope</button>{% endif %}
+          {% if dashboard_project_sections.salient_issues %}<button class="project-overview-chip" type="button" data-project-overview-toggle="salient-issues" aria-expanded="false" aria-controls="dashboard-overview-salient-issues">Salient Issues</button>{% endif %}
+          {% if dashboard_project_sections.stretches %}<button class="project-overview-chip" type="button" data-project-overview-toggle="stretches" aria-expanded="false" aria-controls="dashboard-overview-stretches">Project Stretches</button>{% endif %}
+          {% if dashboard_project_sections.features %}<button class="project-overview-chip" type="button" data-project-overview-toggle="features" aria-expanded="false" aria-controls="dashboard-overview-features">Salient Features</button>{% endif %}
+          {% if dashboard_project_sections.tasks %}<button class="project-overview-chip" type="button" data-project-overview-toggle="tasks" aria-expanded="false" aria-controls="dashboard-overview-tasks">Tasks</button>{% endif %}
+          {% if dashboard_project_sections.documents %}<button class="project-overview-chip" type="button" data-project-overview-toggle="documents" aria-expanded="false" aria-controls="dashboard-overview-documents">Documents</button>{% endif %}
+          {% if dashboard_project_sections.mobilization %}<button class="project-overview-chip" type="button" data-project-overview-toggle="mobilization" aria-expanded="false" aria-controls="dashboard-overview-mobilization">Mobilization</button>{% endif %}
+          {% if dashboard_project_sections.inspections %}<button class="project-overview-chip" type="button" data-project-overview-toggle="inspections" aria-expanded="false" aria-controls="dashboard-overview-inspections">Inspections</button>{% endif %}
+          {% if dashboard_project_sections.attendance %}<button class="project-overview-chip" type="button" data-project-overview-toggle="attendance" aria-expanded="false" aria-controls="dashboard-overview-attendance">Attendance</button>{% endif %}
+          {% if dashboard_project_sections.reports %}<button class="project-overview-chip" type="button" data-project-overview-toggle="reports" aria-expanded="false" aria-controls="dashboard-overview-reports">Reports</button>{% endif %}
+          {% if dashboard_project_sections.finance %}<button class="project-overview-chip" type="button" data-project-overview-toggle="finance" aria-expanded="false" aria-controls="dashboard-overview-finance">Finance</button>{% endif %}
+          {% if dashboard_project_sections.monthly_reviews %}<button class="project-overview-chip" type="button" data-project-overview-toggle="monthly-reviews" aria-expanded="false" aria-controls="dashboard-overview-monthly-reviews">Monthly Reviews</button>{% endif %}
+          {% if dashboard_project_sections.notifications %}<button class="project-overview-chip" type="button" data-project-overview-toggle="notifications" aria-expanded="false" aria-controls="dashboard-overview-notifications">Notifications</button>{% endif %}
+          {% if dashboard_project_sections.layout %}<button class="project-overview-chip" type="button" data-project-overview-toggle="layout" aria-expanded="false" aria-controls="dashboard-overview-layout">Layout Diagram</button>{% endif %}
+        </div>
+
+        <div class="project-overview-panels" aria-live="polite">
+          <details class="project-overview-curtain" id="dashboard-overview-scope" data-project-overview-panel="scope" hidden>
+            <summary>Project Scope</summary>
+            <div class="project-overview-curtain-content"><div class="project-overview-two-column">
+              <section><h3>Scope</h3>{% if dashboard_project.scope_of_work %}<p>{{ dashboard_project.scope_of_work|numbered_lines }}</p>{% else %}<p class="muted">Project scope has not been added yet.</p>{% endif %}</section>
+              <section><h3>Project dates</h3><p><strong>Start:</strong> {{ dashboard_project.start_date|date:"d M Y"|default:"Not set" }}<br><strong>Due:</strong> <span class="{% if dashboard_project|is_overdue %}due-date-overdue{% endif %}">{% if dashboard_project|is_overdue %}Overdue - {% endif %}{{ dashboard_project.due_date|date:"d M Y"|default:"Not set" }}</span><br><strong>Status:</strong> {{ dashboard_project.get_status_display }}</p></section>
+            </div></div>
+          </details>
+
+          <details class="project-overview-curtain" id="dashboard-overview-salient-issues" data-project-overview-panel="salient-issues" hidden>
+            <summary>Salient Issues</summary>
+            <div class="project-overview-curtain-content">{% if dashboard_project.salient_issues %}<p>{{ dashboard_project.salient_issues|numbered_lines }}</p>{% else %}<p class="muted">No salient issues have been recorded for this project.</p>{% endif %}</div>
+          </details>
+
+          <details class="project-overview-curtain" id="dashboard-overview-stretches" data-project-overview-panel="stretches" hidden>
+            <summary>Project Stretches</summary>
+            <div class="project-overview-curtain-content"><div class="table-wrap"><table><thead><tr><th>Stretch</th><th>Length</th><th>Scope</th><th>Physical progress</th><th>Financial progress</th><th>Salient issues</th></tr></thead><tbody>
+              {% for stretch in dashboard_project.stretches.all %}<tr><td><strong>{{ stretch.name }}</strong></td><td>{% if stretch.has_length %}{{ stretch.length_km|floatformat:"-3" }} km{% else %}—{% endif %}</td><td>{{ stretch.scope_of_work|default:"—"|linebreaksbr }}</td><td><div class="project-overview-table-progress"><strong>{{ stretch.physical_completion_percent }}%</strong><div class="report-progress-track"><span style="width: {{ stretch.physical_completion_percent }}%"></span></div></div></td><td><div class="project-overview-table-progress"><strong>{{ stretch.financial_completion_percent }}%</strong><div class="report-progress-track report-progress-financial"><span style="width: {{ stretch.financial_completion_percent }}%"></span></div></div></td><td>{{ stretch.salient_issues|default:"—"|numbered_lines }}</td></tr>
+              {% empty %}<tr><td colspan="6" class="muted">No project stretches have been added yet.</td></tr>{% endfor %}
+            </tbody></table></div></div>
+          </details>
+
+          <details class="project-overview-curtain" id="dashboard-overview-features" data-project-overview-panel="features" hidden>
+            <summary>Salient Features</summary>
+            <div class="project-overview-curtain-content"><div class="table-wrap"><table><thead><tr><th>S.No.</th><th>Item</th><th>Details</th></tr></thead><tbody>
+              {% for feature in dashboard_project.salient_features.all %}<tr><td>{{ forloop.counter }}</td><td>{{ feature.item|linebreaksbr }}</td><td>{{ feature.details|linebreaksbr }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">No salient features have been added yet.</td></tr>{% endfor %}
+            </tbody></table></div></div>
+          </details>
+
+          {% if dashboard_project_sections.tasks %}<details class="project-overview-curtain" id="dashboard-overview-tasks" data-project-overview-panel="tasks" hidden>
+            <summary>Tasks</summary>
+            <div class="project-overview-curtain-content"><div class="table-wrap"><table><thead><tr><th>Task</th><th>Assigned to</th><th>Completion</th><th>Status</th><th>Due date</th></tr></thead><tbody>
+              {% for task in dashboard_project_tasks %}<tr><td><strong>{{ task.title }}</strong></td><td>{% if task.assigned_to %}{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}{% else %}Unassigned{% endif %}</td><td>{{ task.completion_percent }}%</td><td>{% if task|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ task.get_status_display }}</span>{% else %}<span class="status-pill status-{{ task.status }}">{{ task.get_status_display }}</span>{% endif %}</td><td>{% if task.due_date %}<span class="{% if task|is_overdue %}due-date-overdue{% endif %}">{% if task|is_overdue %}Overdue - {% endif %}{{ task.due_date|date:"d M Y" }}</span>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="muted">No tasks have been added to this project.</td></tr>{% endfor %}
+            </tbody></table></div><a class="button button-secondary button-small" href="{% url 'project_detail' dashboard_project.pk %}">Open all tasks</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.documents %}<details class="project-overview-curtain" id="dashboard-overview-documents" data-project-overview-panel="documents" hidden>
+            <summary>Documents</summary>
+            <div class="project-overview-curtain-content"><div class="simple-list">
+              {% for document in dashboard_project_documents %}<div class="simple-list-row"><span class="file-icon">▤</span><span><strong>{{ document.title }}</strong><small>{{ document.document_type_label|default:"Uncategorized" }} · {{ document.original_name }} · Uploaded by {{ document.owner.get_full_name|default:document.owner.username }} · {{ document.uploaded_at|date:"d M Y, H:i" }}</small></span><span class="file-preview-actions">{% if document.preview_type %}<a class="small-link" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %}</span></div>
+              {% empty %}<p class="muted">No project documents are available.</p>{% endfor %}
+            </div><a class="button button-secondary button-small" href="{% url 'document_list' %}?project={{ dashboard_project.pk }}">Open documents</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.mobilization %}<details class="project-overview-curtain" id="dashboard-overview-mobilization" data-project-overview-panel="mobilization" hidden>
+            <summary>Mobilization</summary>
+            <div class="project-overview-curtain-content"><div class="project-overview-mobilization-summary"><strong>On-site personnel</strong><span>{{ dashboard_project_members|length }} PMS members listed</span><span>{{ dashboard_project_external_people|length }} non-PMS personnel listed</span><strong>CVs under approval and available to you: {{ dashboard_project_cvs|length }}</strong></div>
+              <div class="project-overview-two-column"><section><h3>Project personnel</h3><div class="simple-list">{% for membership in dashboard_project_members %}<div class="simple-list-row"><span class="avatar avatar-small">{{ membership.user.first_name|first|default:membership.user.username|first|upper }}</span><span><strong>{{ membership.user.get_full_name|default:membership.user.username }}</strong><small>{{ membership.project_role }}</small></span></div>{% empty %}<p class="muted">No PMS users are assigned to this project.</p>{% endfor %}{% for person in dashboard_project_external_people %}<div class="simple-list-row"><span class="avatar avatar-small">{{ person.name|first|upper }}</span><span><strong>{{ person.name }}</strong><small>{{ person.designation }}{% if person.organization %} · {{ person.organization }}{% endif %}</small></span></div>{% endfor %}</div></section>
+                <section><h3>CVs</h3><div class="simple-list">{% for cv in dashboard_project_cvs %}<div class="simple-list-row"><span class="file-icon">▤</span><span><strong>{{ cv.title }}</strong><small>{{ cv.original_name }} · {{ cv.owner.get_full_name|default:cv.owner.username }} · {{ cv.get_review_status_display }}</small></span></div>{% empty %}<p class="muted">No CV documents are available.</p>{% endfor %}</div></section></div>
+              <a class="button button-secondary button-small" href="{% url 'mobilization' %}?project={{ dashboard_project.pk }}">Open mobilization</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.inspections %}<details class="project-overview-curtain" id="dashboard-overview-inspections" data-project-overview-panel="inspections" hidden>
+            <summary>Inspections</summary>
+            <div class="project-overview-curtain-content"><div class="simple-list">{% for inspection in dashboard_project_inspections %}<a class="simple-list-row" href="{% url 'inspection_detail' inspection.pk %}"><span class="inspection-icon">✓</span><span><strong>{{ inspection.title }}</strong><small>{{ inspection.stage.name|default:"No stage" }} · {{ inspection.inspected_on|date:"d M Y" }} · {{ inspection.inspector.get_full_name|default:inspection.inspector.username }}</small></span><span class="status-pill status-{{ inspection.status }}">{{ inspection.get_status_display }}</span></a>{% empty %}<p class="muted">No inspections are available.</p>{% endfor %}</div><a class="button button-secondary button-small" href="{% url 'inspection_list' %}?project={{ dashboard_project.pk }}">Open inspections</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.attendance %}<details class="project-overview-curtain" id="dashboard-overview-attendance" data-project-overview-panel="attendance" hidden>
+            <summary>Attendance</summary>
+            <div class="project-overview-curtain-content"><p>Today's recorded check-ins: <strong>{{ dashboard_project_attendance_today }}</strong></p><a class="button button-secondary button-small" href="{% url 'project_attendance' dashboard_project.pk %}">Open attendance</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.reports %}<details class="project-overview-curtain" id="dashboard-overview-reports" data-project-overview-panel="reports" hidden>
+            <summary>Reports</summary>
+            <div class="project-overview-curtain-content"><div class="project-overview-two-column"><div><h3>Physical completion</h3><strong>{{ dashboard_project.physical_completion_percent }}%</strong><div class="report-progress-track"><span style="width: {{ dashboard_project.physical_completion_percent }}%"></span></div></div><div><h3>Financial completion</h3><strong>{{ dashboard_project.financial_completion_percent }}%</strong><div class="report-progress-track report-progress-financial"><span style="width: {{ dashboard_project.financial_completion_percent }}%"></span></div></div></div><a class="button button-secondary button-small" href="{% url 'reports' %}?project={{ dashboard_project.pk }}">Open project reports</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.finance %}<details class="project-overview-curtain" id="dashboard-overview-finance" data-project-overview-panel="finance" hidden>
+            <summary>Finance</summary>
+            <div class="project-overview-curtain-content"><div class="simple-list">{% for record in dashboard_project_finance %}<div class="simple-list-row"><span class="file-icon">₹</span><span><strong>{{ record.get_record_type_display }}{% if record.reference %} · {{ record.reference }}{% endif %}</strong><small>{{ record.amount|indian_cost }} · {{ record.get_status_display }}{% if record.period_start_date and record.period_end_date %} · {{ record.period_start_date|date:"d M Y" }} to {{ record.period_end_date|date:"d M Y" }}{% endif %}</small></span></div>{% empty %}<p class="muted">No finance records are available.</p>{% endfor %}</div><a class="button button-secondary button-small" href="{% url 'finance_list' %}?project={{ dashboard_project.pk }}">Open finance register</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.monthly_reviews %}<details class="project-overview-curtain" id="dashboard-overview-monthly-reviews" data-project-overview-panel="monthly-reviews" hidden>
+            <summary>Monthly Reviews</summary>
+            <div class="project-overview-curtain-content"><div class="simple-list">{% for review in dashboard_project_monthly_reviews %}<a class="simple-list-row" href="{% url 'monthly_review_detail' review.pk %}"><span class="file-icon">▤</span><span><strong>{{ review.review_month|date:"F Y" }}</strong><small>{% if review.assigned_to %}{{ review.assigned_to.get_full_name|default:review.assigned_to.username }}{% else %}Unassigned{% endif %}</small></span>{% if review.status == "submitted" %}<span class="status-pill status-completed">{{ review.get_status_display }}</span>{% else %}<span class="status-pill status-{{ review.status }}">{{ review.get_status_display }}</span>{% endif %}</a>{% empty %}<p class="muted">No monthly reviews are available for this project.</p>{% endfor %}</div><a class="button button-secondary button-small" href="{% url 'monthly_reviews' %}?project={{ dashboard_project.pk }}">Open monthly reviews</a></div>
+          </details>{% endif %}
+
+          {% if dashboard_project_sections.notifications %}<details class="project-overview-curtain" id="dashboard-overview-notifications" data-project-overview-panel="notifications" hidden>
+            <summary>Notifications</summary>
+            <div class="project-overview-curtain-content">{% if notifications %}<div class="notification-list">{% for item in notifications %}<div class="notification-row {% if item.priority == 'high' %}notification-high{% endif %}"><span class="notification-dot"></span><div><strong>{{ item.title }}</strong>{% if item.priority == "high" %}<span class="priority-badge">HIGH PRIORITY</span>{% endif %}<p>{{ item.message|default:"You have a new update."|truncatechars:100 }}</p>{% if item.priority == "high" and item.url %}<a class="small-link" href="{{ item.url }}">Open notification</a>{% endif %}<small>{{ item.created_at|date:"d M Y, H:i" }}</small></div></div>{% endfor %}</div>{% else %}<p class="muted">You are all caught up.</p>{% endif %}<a class="button button-secondary button-small" href="{% url 'notifications' %}">Open notifications</a></div>
+          </details>{% endif %}
+
+          <details class="project-overview-curtain" id="dashboard-overview-layout" data-project-overview-panel="layout" hidden>
+            <summary>Layout Diagram</summary>
+            <div class="project-overview-curtain-content">{% if dashboard_project.layout_diagram %}{% url 'project_layout_diagram' dashboard_project.pk as layout_url %}{% if dashboard_layout_preview_type == "image" %}<a class="project-layout-image-link" href="{{ layout_url }}?preview=1" data-file-preview data-preview-type="image" data-preview-name="{{ dashboard_project.code }} layout diagram"><img class="project-layout-image" src="{{ layout_url }}?preview=1" alt="{{ dashboard_project.name }} layout diagram"><span>Open layout preview</span></a>{% elif dashboard_layout_preview_type %}<a class="button button-secondary" href="{{ layout_url }}?preview=1" data-file-preview data-preview-type="{{ dashboard_layout_preview_type }}" data-preview-name="{{ dashboard_project.code }} layout diagram">Preview layout diagram</a>{% else %}<p class="muted">This layout file cannot be previewed in the app.</p>{% endif %}{% if can_download_layout %}<a class="small-link dashboard-layout-download" href="{{ layout_url }}">Download layout diagram</a>{% endif %}{% else %}<p class="muted">No layout diagram has been uploaded yet.</p>{% endif %}</div>
+          </details>
+        </div>
+      </section>
+
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">▦</div>
+        {% if multi_project_dashboard %}
+          <h3>{% if project_selection_invalid %}Project unavailable{% else %}Select a project{% endif %}</h3>
+          <p>{% if selected_project_id %}This project is not available to your account. Choose an available project from the list above.{% else %}Search for a project by name or code, select it, then choose “Show project” to view its dashboard.{% endif %}</p>
+        {% else %}
+          <h3>No project assigned</h3>
+          <p>Your assigned project details will appear here when an administrator adds you to a project.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+  {% elif not multi_project_dashboard %}
+  <section class="panel panel-wide">
+    <div class="panel-heading"><div><h2>My projects</h2><p class="muted">Projects available to your account</p></div><a class="link-button" href="{% url 'project_list' %}">View all <span>→</span></a></div>
+    {% if projects %}<div class="project-cards">{% for project in projects %}<a class="project-card" href="{% url 'dashboard' %}?project={{ project.pk }}"><div class="project-card-top"><span class="project-code">{{ project.code }}</span>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</div><h3>{{ project.name }}</h3><p>{{ project.client_name|default:"No client listed" }}</p><p class="project-card-values">Cost: {{ project.cost|indian_cost }} · Physical: {{ project.physical_completion_percent }}% | Financial: {{ project.financial_completion_percent }}%</p><div class="project-card-foot"><span class="{% if project|is_overdue %}due-date-overdue{% endif %}">{% if project|is_overdue %}Overdue - {% else %}Due {% endif %}{{ project.due_date|date:"d M Y"|default:"Not set" }}</span> <span>View overview →</span></div></a>{% endfor %}</div>{% else %}<div class="empty-state"><div class="empty-icon">▦</div><h3>No projects assigned yet</h3><p>Your project list will appear here when an administrator adds you to a team.</p></div>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if not multi_project_dashboard and not dashboard_project %}
+  <section class="panel">
+    <div class="panel-heading"><div><h2>My tasks</h2><p class="muted">Your next open items</p></div></div>
+    {% if my_tasks %}<div class="task-list">{% for task in my_tasks %}<div class="task-row"><span class="task-check {% if task.status == 'in_progress' %}in-progress{% endif %}">{% if task.status == 'in_progress' %}◷{% else %}○{% endif %}</span><div class="task-row-main"><a href="{% url 'project_detail' task.project_id %}">{{ task.title }}</a><small>{{ task.project.code }} · {% if task|is_overdue %}<span class="status-inline-overdue">Overdue - {{ task.get_status_display }}</span>{% else %}<span class="status-inline-{{ task.status }}">{{ task.get_status_display }}</span>{% endif %} · {{ task.completion_percent }}% complete</small></div>{% if task.due_date %}<span class="task-date{% if task|is_overdue %} due-date-overdue{% endif %}">{% if task|is_overdue %}Overdue - {% endif %}{{ task.due_date|date:"d M Y" }}</span>{% endif %}</div>{% endfor %}</div>{% else %}<div class="empty-state compact"><p>No open tasks assigned to you.</p></div>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if not dashboard_project %}<section class="panel">
+    <div class="panel-heading"><div><h2>Notifications</h2><p class="muted">Recent updates</p></div><a class="link-button" href="{% url 'notifications' %}">All <span>→</span></a></div>
+    {% if notifications %}<div class="notification-list">{% for item in notifications %}<div class="notification-row {% if item.priority == 'high' %}notification-high{% endif %}"><span class="notification-dot"></span><div><strong>{{ item.title }}</strong>{% if item.priority == "high" %}<span class="priority-badge">HIGH PRIORITY</span>{% endif %}<p>{{ item.message|default:"You have a new update."|truncatechars:80 }}</p>{% if item.priority == "high" and item.url %}<a class="small-link" href="{{ item.url }}">Upload DPR →</a>{% endif %}<small>{{ item.created_at|date:"d M · H:i" }}</small></div></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><p>You’re all caught up.</p></div>{% endif %}
+  </section>{% endif %}
+</div>
+{% if multi_project_dashboard %}
+<script>
+  (() => {
+    const list = document.getElementById("dashboard-project-all-list");
+    const showAll = document.getElementById("dashboard-project-show-all");
+    if (!list || !showAll) return;
+    let expanded = false;
+    showAll.addEventListener("click", () => {
+      expanded = !expanded;
+      list.hidden = !expanded;
+      showAll.setAttribute("aria-expanded", String(expanded));
+      showAll.textContent = expanded ? "Hide project list" : showAll.dataset.defaultLabel;
+    });
+    showAll.dataset.defaultLabel = showAll.textContent;
+  })();
+</script>
+{% endif %}
+<script>
+  (() => {
+    const overview = document.querySelector("[data-project-overview]");
+    if (!overview) return;
+    const buttons = [...overview.querySelectorAll("[data-project-overview-toggle]")];
+    const panels = [...overview.querySelectorAll("[data-project-overview-panel]")];
+    const closePanel = (panel) => {
+      panel.open = false;
+      panel.hidden = true;
+      const button = buttons.find((item) => item.dataset.projectOverviewToggle === panel.dataset.projectOverviewPanel);
+      button?.setAttribute("aria-expanded", "false");
+    };
+    const togglePanel = (name) => {
+      const panel = panels.find((item) => item.dataset.projectOverviewPanel === name);
+      if (!panel) return;
+      const wasOpen = !panel.hidden && panel.open;
+      panels.forEach(closePanel);
+      if (wasOpen) return;
+      panel.hidden = false;
+      panel.open = true;
+      buttons.find((item) => item.dataset.projectOverviewToggle === name)?.setAttribute("aria-expanded", "true");
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => togglePanel(button.dataset.projectOverviewToggle)));
+    panels.forEach((panel) => panel.querySelector("summary")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      closePanel(panel);
+    }));
+  })();
+</script>
+ </div>
+{% endblock %}

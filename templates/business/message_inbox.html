@@ -1,0 +1,31 @@
+{% extends "business/base.html" %}
+{% block title %}{% if is_admin_inbox %}Password help and messages{% else %}Messages{% endif %}{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">{% if is_admin_inbox %}<a href="{% url 'admin_dashboard' %}">ADMINISTRATION</a> · SUPPORT{% else %}WORKSPACE{% endif %}</p><h1>{% if is_admin_inbox %}Password help and messages{% else %}Messages{% endif %}</h1><p class="muted">{% if is_admin_inbox %}Review password help requests and reply to users directly.{% else %}View and reply to direct messages from Admin.{% endif %}</p></div>
+  {% if is_admin_inbox %}<a class="button button-primary" href="{% url 'admin_message_new' %}">＋ New direct message</a>{% endif %}
+</section>
+
+{% if is_admin_inbox %}
+  <form method="get" class="panel admin-filter-form message-filter-form">
+    <div class="field-wrap"><label for="message-search">Search</label><input class="form-control" id="message-search" name="q" type="search" value="{{ query }}" placeholder="User, username, subject"></div>
+    <div class="field-wrap"><label for="message-status">Status</label><select class="form-control" id="message-status" name="status"><option value="">All statuses</option><option value="open" {% if selected_status == "open" %}selected{% endif %}>Open</option><option value="closed" {% if selected_status == "closed" %}selected{% endif %}>Closed</option></select></div>
+    <div class="field-wrap"><label for="message-kind">Type</label><select class="form-control" id="message-kind" name="kind"><option value="">All types</option>{% for value,label in conversation_kinds %}<option value="{{ value }}" {% if selected_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="button button-secondary" type="submit">Filter</button>
+  </form>
+{% endif %}
+
+<section class="panel message-inbox-panel">
+  <div class="panel-heading"><div><h2>{% if is_admin_inbox %}All conversations{% else %}Your conversations{% endif %}</h2><p class="muted">Password help and direct messages are kept in one thread.</p></div></div>
+  {% for conversation in conversations %}
+    <a class="message-inbox-row" href="{% if is_admin_inbox %}{% url 'admin_message_detail' conversation.pk %}{% else %}{% url 'user_message_thread' conversation.pk %}{% endif %}">
+      <span class="message-inbox-icon">{% if conversation.kind == "password_help" %}🔑{% else %}✉{% endif %}</span>
+      <span class="message-inbox-main"><strong>{{ conversation.subject }}</strong><small>{% if is_admin_inbox %}{{ conversation.user.get_full_name|default:conversation.user_identifier }} · {{ conversation.user_identifier }}{% else %}{{ conversation.get_kind_display }}{% endif %}</small></span>
+      <span class="message-inbox-meta"><span class="status-pill status-{{ conversation.status }}">{{ conversation.get_status_display }}</span><small>{{ conversation.updated_at|date:"d M Y, H:i" }}</small></span>
+      <span class="row-arrow">→</span>
+    </a>
+  {% empty %}
+    <div class="empty-state compact"><div class="empty-icon">✉</div><h3>No conversations yet</h3><p>{% if is_admin_inbox %}Password help requests and user messages will appear here.{% else %}Messages from Admin will appear here.{% endif %}</p></div>
+  {% endfor %}
+</section>
+{% endblock %}

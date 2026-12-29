@@ -1,0 +1,12 @@
+<div id="attendance-results" data-live-results>
+{% load access_tags %}
+{% if records %}<div class="table-wrap"><table><thead><tr>{% if not project %}<th>Project</th>{% endif %}{% if can_view_all %}<th>Team member</th><th>Role</th>{% endif %}<th>Action</th><th>Date and time</th><th>GPS coordinates</th><th>Accuracy</th><th>Photo</th></tr></thead><tbody>
+{% for record in records %}<tr>
+  {% can_download_project_data record.project as can_download_attendance_photo %}
+  {% if not project %}<td><a class="table-primary" href="{% url 'project_attendance' record.project_id %}">{{ record.project.code }} · {{ record.project.name }}</a></td>{% endif %}
+  {% if can_view_all %}<td>{{ record.employee.get_full_name|default:record.employee.username }}</td><td>{{ record.employee.business_profile.role.name|default:"Unassigned" }}</td>{% endif %}
+  <td>{{ record.get_event_type_display }}</td><td>{{ record.recorded_at|date:"d M Y, H:i" }}</td>
+  <td>{{ record.latitude }}, {{ record.longitude }}</td><td>±{{ record.accuracy_m }} m</td>
+  <td><a href="{% url 'project_attendance_photo' record.pk %}?preview=1" data-file-preview data-preview-type="image" data-preview-name="Attendance photo">View photo</a>{% if can_download_attendance_photo %} · <a href="{% url 'project_attendance_photo' record.pk %}">Download</a>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state compact"><p>{% if has_attendance_filters %}No attendance records match these filters.{% else %}No attendance records yet.{% endif %}</p></div>{% endif %}
+</div>

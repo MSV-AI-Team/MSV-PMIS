@@ -1,0 +1,6 @@
+{% extends "business/base.html" %}
+{% block title %}Inspections{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">QUALITY</p><h1>Inspections</h1><p class="muted">Site checks from projects available to you.</p></div></section>
+<section class="panel table-panel">{% if inspections %}<div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Project</th><th>Stage</th><th>Inspector</th><th>Date</th><th>Status</th></tr></thead><tbody>{% for inspection in inspections %}<tr><td><a class="table-primary" href="{% url 'inspection_detail' inspection.pk %}">{{ inspection.title }}</a></td><td>{{ inspection.project.code }} · {{ inspection.project.name }}</td><td>{{ inspection.stage.name|default:"—" }}</td><td>{{ inspection.inspector.get_full_name|default:inspection.inspector.username }}</td><td>{{ inspection.inspected_on|date:"d M Y" }}</td><td><span class="status-pill status-{{ inspection.status }}">{{ inspection.get_status_display }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><div class="empty-icon">✓</div><h3>No inspections recorded</h3><p>New inspections will appear here.</p></div>{% endif %}</section>
+{% endblock %}

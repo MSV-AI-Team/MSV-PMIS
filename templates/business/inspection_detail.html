@@ -1,0 +1,129 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}{{ inspection.title }}{% endblock %}
+{% block content %}
+{% can_download_project_data project as can_download_inspection_files %}
+<div class="breadcrumbs">
+  <a href="{% url 'project_detail' inspection.project_id %}">{{ inspection.project.code }}</a>
+  <span>/</span><a href="{% url 'inspection_list' %}">Inspections</a>
+  <span>/</span><span>{{ inspection.title }}</span>
+</div>
+
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">{{ inspection.project.name|upper }}{% if inspection.stage %} · {{ inspection.stage.name|upper }}{% endif %}</p>
+    <h1>{{ inspection.title }}</h1>
+    <p class="muted">Inspected {{ inspection.inspected_on|date:"d F Y" }} by {{ inspection.inspector.get_full_name|default:inspection.inspector.username }}</p>
+  </div>
+  <span class="status-pill status-{{ inspection.status }}">{{ inspection.get_status_display }}</span>
+</section>
+
+<section class="panel review-status-panel">
+  <div class="panel-heading"><div><h2>Approval</h2><p class="muted">Inspection review status</p></div><span class="review-status {% if inspection.review_status == 'approved' %}review-status-approved{% elif inspection.review_status == 'returned' %}review-status-returned{% endif %}">{{ inspection.get_review_status_display }}</span></div>
+  {% if inspection.reviewed_by %}<p class="muted">Reviewed by {{ inspection.reviewed_by.get_full_name|default:inspection.reviewed_by.username }}{% if inspection.reviewed_at %} · {{ inspection.reviewed_at|date:"d M Y, H:i" }}{% endif %}</p>{% endif %}
+  {% if inspection.review_comment %}<p>{{ inspection.review_comment|linebreaksbr }}</p>{% endif %}
+  {% if can_resubmit %}<form method="post" action="{% url 'inspection_resubmit' inspection.pk %}">{% csrf_token %}<button class="button button-primary" type="submit">Resubmit for approval</button></form>{% endif %}
+</section>
+
+{% if inspection.notes %}
+<section class="panel">
+  <h2>Inspection notes</h2>
+  <p>{{ inspection.notes|linebreaksbr }}</p>
+</section>
+{% endif %}
+
+<section class="panel inspection-attachments">
+  <div class="panel-heading">
+    <div>
+      <h2>Files and photos</h2>
+      <p class="muted">Inspection records and supporting evidence</p>
+    </div>
+    <span class="count-chip">{{ attachments|length }} file{{ attachments|length|pluralize }}</span>
+  </div>
+
+  {% if can_edit %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'inspection_attachment_upload' inspection.pk %}" class="inspection-upload-form">
+    {% csrf_token %}
+    <div class="field-wrap">
+      <label for="{{ attachment_form.files.id_for_label }}">{{ attachment_form.files.label }}</label>
+      {{ attachment_form.files }}
+      {% if attachment_form.files.help_text %}<small class="help-text">{{ attachment_form.files.help_text }}</small>{% endif %}
+      {% for error in attachment_form.files.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+    </div>
+    <button class="button button-primary" type="submit">Upload selected files</button>
+  </form>
+  {% endif %}
+
+  <div class="inspection-attachment-grid">
+    {% for attachment in attachments %}
+      <article class="inspection-attachment-card">
+        {% if attachment.preview_type == "image" %}
+          <a class="inspection-attachment-preview" href="{% url 'inspection_attachment_open' attachment.pk %}?preview=1" data-file-preview data-preview-type="image" data-preview-name="{{ attachment.original_name }}">
+            <img src="{% url 'inspection_attachment_open' attachment.pk %}?preview=1" alt="{{ attachment.original_name }}">
+          </a>
+        {% elif attachment.preview_type == "video" %}
+          <a class="inspection-attachment-document" href="{% url 'inspection_attachment_open' attachment.pk %}?preview=1" data-file-preview data-preview-type="video" data-preview-name="{{ attachment.original_name }}">
+            <span class="file-icon">▶</span><span>Preview video</span>
+          </a>
+        {% elif attachment.preview_type == "pdf" %}
+          <a class="inspection-attachment-document" href="{% url 'inspection_attachment_open' attachment.pk %}?preview=1" data-file-preview data-preview-type="pdf" data-preview-name="{{ attachment.original_name }}">
+            <span class="file-icon">PDF</span><span>Preview PDF</span>
+          </a>
+        {% else %}
+          <div class="inspection-attachment-document"><span class="file-icon">FILE</span><span>Preview unavailable</span></div>
+        {% endif %}
+        <div class="inspection-attachment-meta">
+          <span>{{ attachment.original_name }}</span>
+          {% if can_download_inspection_files %}<a href="{% url 'inspection_attachment_open' attachment.pk %}">Download</a>{% endif %}
+          <small>{% if attachment.uploaded_by %}{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }}{% else %}Team member{% endif %} · {{ attachment.uploaded_at|date:"d M Y, H:i" }}</small>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty-state compact"><p>No files or photos have been attached to this inspection.</p></div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="content-grid">
+  <section class="panel panel-wide">
+    <div class="panel-heading"><div><h2>Observations</h2><p class="muted">Issues and corrective actions</p></div></div>
+    {% for observation in observations %}
+      <article class="observation-card">
+        <div class="observation-heading"><h3>{{ observation.title }}</h3>{% if observation|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ observation.get_status_display }}</span>{% else %}<span class="status-pill status-{{ observation.status }}">{{ observation.get_status_display }}</span>{% endif %}</div>
+        <p>{{ observation.details|default:"No additional details."|linebreaksbr }}</p>
+        {% if observation.photo %}<a href="{% url 'observation_photo' observation.pk %}?preview=1" data-file-preview data-preview-type="image" data-preview-name="Photo for {{ observation.title }}"><img class="observation-photo" src="{% url 'observation_photo' observation.pk %}?preview=1" alt="Photo for {{ observation.title }}"></a>{% endif %}
+        {% if observation.corrective_action %}<div class="corrective-action"><strong>Corrective action</strong><p>{{ observation.corrective_action|linebreaksbr }}</p></div>{% endif %}
+        {% if observation.due_date %}<small class="{% if observation|is_overdue %}due-date-overdue{% endif %}">{% if observation|is_overdue %}Overdue - {% else %}Due {% endif %}{{ observation.due_date|date:"d M Y" }}</small>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty-state compact"><p>No observations recorded.</p></div>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Checklist results</h2><p class="muted">Inspection checklist outcomes</p></div></div>
+    {% if can_edit and result_formset.forms %}
+      <form method="post" class="checklist-form">
+        {% csrf_token %}{{ result_formset.management_form }}
+        {% for form in result_formset %}
+          <div class="check-result-form">
+            <div class="field-wrap"><label>{{ form.checklist_item.label }}</label>{{ form.checklist_item }}{% for error in form.checklist_item.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+            <div class="field-wrap"><label>{{ form.outcome.label }}</label>{{ form.outcome }}</div>
+            <div class="field-wrap"><label>{{ form.note.label }}</label>{{ form.note }}</div>
+          </div>
+        {% endfor %}
+        <button class="button button-primary" type="submit">Save checklist</button>
+      </form>
+    {% else %}
+      {% for result in results %}
+        <div class="check-result">
+          <span class="result-mark result-{{ result.outcome }}">{% if result.outcome == 'pass' %}✓{% elif result.outcome == 'fail' %}!{% else %}—{% endif %}</span>
+          <div><strong>{{ result.checklist_item.text }}</strong>{% if result.note %}<small>{{ result.note }}</small>{% endif %}</div>
+        </div>
+      {% empty %}
+        <div class="empty-state compact"><p>{% if inspection.stage %}No checklist items have been added to this stage.{% else %}Select a stage to use its checklist.{% endif %}</p></div>
+      {% endfor %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

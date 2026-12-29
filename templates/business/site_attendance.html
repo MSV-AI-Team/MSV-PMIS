@@ -1,0 +1,163 @@
+{% extends "business/base.html" %}
+{% block title %}{% if project %}Attendance · {{ project.name }}{% else %}Project attendance{% endif %}{% endblock %}
+{% block content %}
+{% if project %}
+<div class="breadcrumbs"><a href="{% url 'project_list' %}">Projects</a><span>/</span><a href="{% url 'project_detail' project.pk %}">{{ project.code }}</a><span>/</span><span>Attendance</span></div>
+<section class="page-heading"><div><p class="eyebrow">{{ project.code }} · SITE OPERATIONS</p><h1>Project attendance</h1><p class="muted">{% if can_record %}GPS and photo check-in for {{ project.name }}.{% else %}Attendance records for {{ project.name }}.{% endif %}</p></div><span class="date-chip">{{ today|date:"D, d M Y" }}</span></section>
+<div class="content-grid">
+  {% if can_record %}<section class="panel">
+    <div class="panel-heading"><div><h2>Today's check-in</h2><p class="muted">Location and a site photo are required.</p></div></div>
+    {% if has_checked_out %}<div class="empty-state compact"><p>You have checked out of this project today.</p></div>
+    {% elif can_check_in or can_check_out %}
+      <form method="post" enctype="multipart/form-data" class="stack-form" data-site-attendance-form>
+        {% csrf_token %}
+        {% for field in form.hidden_fields %}{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% endfor %}
+        <div class="field-wrap"><label>Site photo</label>
+          <video data-camera-preview playsinline autoplay style="width:100%;max-width:520px;border-radius:8px;background:#111" hidden></video>
+          <img data-photo-preview alt="Captured site photo" style="width:100%;max-width:520px;border-radius:8px" hidden>
+          <div class="button-row"><button class="button button-primary" type="button" data-open-camera>Open camera</button><button class="button button-primary" type="button" data-capture-photo hidden>Take photo</button><button class="button button-secondary" type="button" data-retake-photo hidden>Retake</button><button class="button button-secondary" type="button" data-toggle-photo-fallback>Choose photo instead</button></div>
+          <div data-photo-fallback hidden>{{ form.photo }}</div>
+          {% for error in form.photo.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </div>
+        <p class="muted" data-attendance-status>Allow camera and location access when your browser asks. Use HTTPS or localhost for camera and GPS.</p>
+        {% if can_check_in %}<button class="button button-primary" type="submit" name="event_action" value="check_in">Check in</button>{% elif can_check_out %}<button class="button button-primary" type="submit" name="event_action" value="check_out">Check out</button>{% endif %}
+      </form>
+    {% else %}<div class="empty-state compact"><p>You have checked in for this project today.</p></div>{% endif %}
+  </section>{% endif %}
+  <section class="panel panel-wide"><div class="panel-heading"><div><h2>Attendance history</h2><p class="muted">Project check-ins and check-outs with location evidence.</p></div></div>
+    {% include "business/site_attendance_filters.html" %}
+    {% include "business/site_attendance_table.html" %}
+  </section>
+</div>
+{% else %}
+<section class="page-heading"><div><p class="eyebrow">SITE OPERATIONS</p><h1>Project attendance</h1><p class="muted">GPS and photo records for your accessible projects.</p></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>Recent records</h2><p class="muted">{% if can_record %}Select a project to record today's attendance.{% else %}Attendance from your assigned projects.{% endif %}</p></div></div>
+  {% include "business/site_attendance_filters.html" %}
+  {% include "business/site_attendance_table.html" %}
+</section>
+{% endif %}
+<script>
+document.querySelectorAll("[data-site-attendance-form]").forEach((form) => {
+  const video = form.querySelector("[data-camera-preview]");
+  const preview = form.querySelector("[data-photo-preview]");
+  const photoInput = form.querySelector('input[type="file"]');
+  const openCameraButton = form.querySelector("[data-open-camera]");
+  const captureButton = form.querySelector("[data-capture-photo]");
+  const retakeButton = form.querySelector("[data-retake-photo]");
+  const fallbackButton = form.querySelector("[data-toggle-photo-fallback]");
+  const fallback = form.querySelector("[data-photo-fallback]");
+  const status = form.querySelector("[data-attendance-status]");
+  let cameraStream = null;
+
+  const stopCamera = () => {
+    if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+    video.srcObject = null;
+  };
+
+  openCameraButton.addEventListener("click", async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status.textContent = "Camera access needs HTTPS or localhost in a supported browser.";
+      fallback.hidden = false;
+      return;
+    }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      video.srcObject = cameraStream;
+      video.hidden = false;
+      preview.hidden = true;
+      openCameraButton.hidden = true;
+      captureButton.hidden = false;
+      retakeButton.hidden = true;
+      await video.play();
+      status.textContent = "Camera is ready. Frame the site and take a photo.";
+    } catch (error) {
+      stopCamera();
+      status.textContent = "Camera access was blocked or unavailable. Allow camera permission or choose a photo instead.";
+      fallback.hidden = false;
+    }
+  });
+
+  captureButton.addEventListener("click", () => {
+    if (!video.videoWidth || !video.videoHeight) {
+      status.textContent = "Wait for the camera preview, then take the photo.";
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        status.textContent = "The photo could not be captured. Try again.";
+        return;
+      }
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob], `site-attendance-${Date.now()}.jpg`, { type: "image/jpeg" }));
+      photoInput.files = transfer.files;
+      preview.src = URL.createObjectURL(blob);
+      preview.hidden = false;
+      video.hidden = true;
+      captureButton.hidden = true;
+      retakeButton.hidden = false;
+      openCameraButton.hidden = true;
+      stopCamera();
+      status.textContent = "Photo captured. GPS will be recorded when you submit.";
+    }, "image/jpeg", 0.88);
+  });
+
+  retakeButton.addEventListener("click", () => {
+    photoInput.value = "";
+    preview.hidden = true;
+    retakeButton.hidden = true;
+    openCameraButton.hidden = false;
+    openCameraButton.click();
+  });
+
+  fallbackButton.addEventListener("click", () => {
+    stopCamera();
+    fallback.hidden = !fallback.hidden;
+    if (!fallback.hidden) photoInput.focus();
+  });
+
+  photoInput.addEventListener("change", () => {
+    if (photoInput.files.length) {
+      preview.src = URL.createObjectURL(photoInput.files[0]);
+      preview.hidden = false;
+      status.textContent = "Photo selected. GPS will be recorded when you submit.";
+    }
+  });
+
+  window.addEventListener("pagehide", stopCamera, { once: true });
+
+  form.addEventListener("submit", (event) => {
+    if (form.dataset.locationReady === "true") return;
+    event.preventDefault();
+    if (!photoInput.files.length) {
+      status.textContent = "Take a site photo with the camera before submitting.";
+      return;
+    }
+    if (!navigator.geolocation) {
+      status.textContent = "This browser does not provide GPS location.";
+      return;
+    }
+    status.textContent = "Getting your location…";
+    const submitter = event.submitter;
+    navigator.geolocation.getCurrentPosition((position) => {
+      form.elements.latitude.value = position.coords.latitude.toFixed(6);
+      form.elements.longitude.value = position.coords.longitude.toFixed(6);
+      form.elements.accuracy_m.value = position.coords.accuracy.toFixed(2);
+      form.dataset.locationReady = "true";
+      if (submitter) form.requestSubmit(submitter);
+      else form.requestSubmit();
+    }, () => {
+      status.textContent = "Location could not be read. Allow GPS access and try again.";
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+});
+</script>
+{% endblock %}

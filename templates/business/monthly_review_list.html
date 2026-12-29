@@ -1,0 +1,35 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Monthly Reviews{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">PROJECT GOVERNANCE</p><h1>Monthly Project Reviews</h1><p class="muted">Assign monthly review sheets to TLs or Office Managers and track their submissions.</p></div>
+  {% if can_assign_reviews %}<a class="button button-primary" href="{% url 'monthly_review_new' %}">Assign review</a>{% endif %}
+</section>
+
+<form method="get" class="panel report-filters monthly-review-filters">
+  <div class="field-wrap"><label for="review-project-filter">Project</label><select class="form-control" id="review-project-filter" name="project"><option value="">All assigned projects</option>{% for project in projects %}<option value="{{ project.pk }}"{% if project_filter == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.code }} · {{ project.name }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="review-status-filter">Status</label><select class="form-control" id="review-status-filter" name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="button button-primary" type="submit">Filter</button><a class="button button-secondary" href="{% url 'monthly_reviews' %}">Clear</a>
+</form>
+
+<section class="panel table-panel monthly-review-list-panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Project</th><th>Review month</th><th>Assigned to</th><th>Status</th><th>Last updated</th><th></th></tr></thead>
+    <tbody>
+      {% for review in reviews %}
+        <tr>
+          <td><span class="table-primary">{{ review.project.name }}</span><small class="table-secondary">{{ review.project.code }}</small></td>
+          <td>{{ review.review_month|date:"F Y" }}</td>
+          <td>{{ review.assigned_to.get_full_name|default:review.assigned_to.username|default:"Not assigned" }}</td>
+          <td>{% if review.status == "submitted" %}<span class="status-pill status-completed">{{ review.get_status_display }}</span>{% else %}<span class="status-pill status-{{ review.status }}">{{ review.get_status_display }}</span>{% endif %}</td>
+          <td>{{ review.updated_at|date:"d M Y, H:i" }}</td>
+          <td class="action-cell"><a href="{% url 'monthly_review_detail' review.pk %}">Open</a> · <a href="{% url 'monthly_review_download_word' review.pk %}">Word</a>{% if review.can_edit %} · <a href="{% url 'monthly_review_edit' review.pk %}">Edit</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6"><div class="empty-state"><strong>No monthly reviews yet</strong><p>{% if can_assign_reviews %}Assign a monthly review to a TL or Office Manager to get started.{% else %}No monthly reviews have been assigned to you yet.{% endif %}</p></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Outstanding Summary{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">PROJECT FINANCE</p><h1>Outstanding Summary</h1><p class="muted">Review and manage outstanding items by project.</p></div>
+  <a class="button button-secondary" href="{% url 'finance_list' %}{% if project %}?project={{ project.pk }}{% endif %}">Back to Finance</a>
+</section>
+
+<form method="get" class="panel report-filters">
+  <div class="field-wrap">
+    <label for="summary-project">Project</label>
+    <select id="summary-project" class="form-control" name="project" required>
+      <option value="">Select a project</option>
+      {% for available_project in projects %}
+        <option value="{{ available_project.pk }}"{% if project.pk == available_project.pk %} selected{% endif %}>{{ available_project.code }} · {{ available_project.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="button button-primary" type="submit">Show project</button>
+</form>
+
+{% if project %}
+  <section class="panel outstanding-summary-panel">
+    <div class="panel-heading">
+      <div><h2>{{ project.code }} · {{ project.name }}</h2><p class="muted">Outstanding summary items for this project</p></div>
+      <strong class="outstanding-summary-total">Total Amount: {{ total_amount|indian_cost }}</strong>
+    </div>
+
+    {% if can_edit_summary %}
+      <form method="post" class="outstanding-summary-form">
+        {% csrf_token %}
+        <input type="hidden" name="project" value="{{ project.pk }}">
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<div class="alert alert-error">{{ formset.non_form_errors }}</div>{% endif %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>S.No</th><th>Type</th><th>Description</th><th>Start date</th><th>End date</th><th>Amount</th><th>Status</th><th>Remarks</th><th>Remove</th></tr></thead>
+            <tbody id="outstanding-summary-form-rows">
+              {% for row in formset %}
+                <tr class="outstanding-summary-form-row">
+                  <td class="outstanding-summary-row-number">{{ forloop.counter }}{% for error in row.non_field_errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td>{% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}<label class="visually-hidden" for="{{ row.item_type.id_for_label }}">Type</label>{{ row.item_type }}{% for error in row.item_type.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="visually-hidden" for="{{ row.description.id_for_label }}">Description</label>{{ row.description }}{% for error in row.description.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="visually-hidden" for="{{ row.period_start.id_for_label }}">Start date</label>{{ row.period_start }}{% for error in row.period_start.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="visually-hidden" for="{{ row.period_end.id_for_label }}">End date</label>{{ row.period_end }}{% for error in row.period_end.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% if row.instance.legacy_period %}<small class="muted">Existing period: {{ row.instance.legacy_period }}</small>{% endif %}</td>
+                  <td><label class="visually-hidden" for="{{ row.amount.id_for_label }}">Amount</label>{{ row.amount }}{% for error in row.amount.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="visually-hidden" for="{{ row.status.id_for_label }}">Status</label>{{ row.status }}{% for error in row.status.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="visually-hidden" for="{{ row.remarks.id_for_label }}">Remarks</label>{{ row.remarks }}{% for error in row.remarks.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</td>
+                  <td><label class="outstanding-summary-delete">Remove {{ row.DELETE }}</label></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr><th colspan="5">Current Total Amount</th><th>{{ total_amount|indian_cost }}</th><td colspan="3"></td></tr></tfoot>
+          </table>
+        </div>
+        <template id="outstanding-summary-empty-row">
+          <tr class="outstanding-summary-form-row">
+            <td class="outstanding-summary-row-number"></td>
+            <td>{% for hidden in formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}<label class="visually-hidden" for="{{ formset.empty_form.item_type.id_for_label }}">Type</label>{{ formset.empty_form.item_type }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.description.id_for_label }}">Description</label>{{ formset.empty_form.description }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.period_start.id_for_label }}">Start date</label>{{ formset.empty_form.period_start }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.period_end.id_for_label }}">End date</label>{{ formset.empty_form.period_end }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.amount.id_for_label }}">Amount</label>{{ formset.empty_form.amount }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.status.id_for_label }}">Status</label>{{ formset.empty_form.status }}</td>
+            <td><label class="visually-hidden" for="{{ formset.empty_form.remarks.id_for_label }}">Remarks</label>{{ formset.empty_form.remarks }}</td>
+            <td><label class="outstanding-summary-delete">Remove {{ formset.empty_form.DELETE }}</label></td>
+          </tr>
+        </template>
+        <div class="outstanding-summary-form-actions">
+          <button id="outstanding-summary-add-row" class="button button-secondary" type="button">＋ Add row</button>
+          <button class="button button-primary" type="submit">Save Outstanding Summary</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>S.No</th><th>Type</th><th>Description</th><th>Period (start to end)</th><th>Amount</th><th>Status</th><th>Remarks</th></tr></thead>
+          <tbody>
+            {% for item in summary_items %}
+              <tr><td>{{ forloop.counter }}</td><td>{{ item.get_item_type_display }}</td><td>{{ item.description|linebreaksbr }}</td><td>{{ item.period_display }}</td><td>{{ item.amount|indian_cost }}</td><td><span class="status-pill status-{{ item.status }}">{{ item.get_status_display }}</span></td><td>{{ item.remarks|default:"—"|linebreaksbr }}</td></tr>
+            {% empty %}
+              <tr><td colspan="7"><div class="empty-state compact"><p>No outstanding summary items have been added for this project.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr><th colspan="4">Total Amount</th><th>{{ total_amount|indian_cost }}</th><td colspan="2"></td></tr></tfoot>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+{% else %}
+  <section class="panel"><p class="muted">Select a project to view its Outstanding Summary. Admin can add and edit summary rows.</p></section>
+{% endif %}
+
+{% if can_edit_summary and project %}
+<script>
+  (() => {
+    const addButton = document.getElementById("outstanding-summary-add-row");
+    const rows = document.getElementById("outstanding-summary-form-rows");
+    const emptyRow = document.getElementById("outstanding-summary-empty-row");
+    const totalForms = document.getElementById("id_items-TOTAL_FORMS");
+    if (!addButton || !rows || !emptyRow || !totalForms) return;
+    const renumber = () => rows.querySelectorAll(".outstanding-summary-row-number").forEach((cell, index) => { cell.textContent = String(index + 1); });
+    addButton.addEventListener("click", () => {
+      const index = Number(totalForms.value);
+      const html = emptyRow.innerHTML.replaceAll("__prefix__", String(index));
+      rows.insertAdjacentHTML("beforeend", html);
+      totalForms.value = String(index + 1);
+      renumber();
+    });
+    renumber();
+  })();
+</script>
+{% endif %}
+{% endblock %}

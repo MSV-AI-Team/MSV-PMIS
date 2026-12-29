@@ -1,0 +1,162 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<section class="page-heading documents-page-heading">
+  <div>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Documents</h1>
+    <p class="muted">Browse project documents and files attached to tasks, inspections, and finance records.</p>
+  </div>
+  <div class="documents-page-actions">
+    <details id="document-search-toggle" class="document-search-toggle" {% if has_search %}open{% endif %}>
+      <summary class="button button-primary">Search</summary>
+    </details>
+    {% if can_upload %}<a id="document-upload-action" class="button button-primary" href="{% url 'document_create' %}" {% if has_search %}hidden{% endif %}>Upload documents</a>{% endif %}
+  </div>
+</section>
+
+<form id="document-search-form" method="get" class="panel document-search" role="search" aria-label="Search documents" data-live-filter {% if not has_search %}hidden{% endif %}>
+  <div class="field-wrap">
+    <label for="document-name-search">Search files</label>
+    <input id="document-name-search" class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="File, project, task, inspection, bill, or uploader">
+  </div>
+  <div class="field-wrap">
+    <label for="document-project-filter">Project</label>
+    <select id="document-project-filter" class="form-control" name="project">
+      <option value="">All visible projects</option>
+      <option value="personal"{% if filters.project == "personal" %} selected{% endif %}>Personal documents</option>
+      {% for project in projects %}<option value="{{ project.pk }}"{% if filters.project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.code }} · {{ project.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="document-source-filter">File source</label>
+    <select id="document-source-filter" class="form-control" name="source">
+      <option value="">All sources</option>
+      {% for value,label in sources %}<option value="{{ value }}"{% if filters.source == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="document-type-filter">Document type</label>
+    <select id="document-type-filter" class="form-control" name="type">
+      <option value="">All types</option>
+      <option value="__uncategorized__"{% if filters.type == "__uncategorized__" %} selected{% endif %}>Uncategorized</option>
+      {% for value,label in document_types %}<option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="document-review-filter">Approval status</label>
+    <select id="document-review-filter" class="form-control" name="review_status">
+      <option value="">All statuses</option>
+      {% for value,label in review_statuses %}<option value="{{ value }}"{% if filters.review_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="document-uploader-filter">Uploaded by</label>
+    <select id="document-uploader-filter" class="form-control" name="uploader">
+      <option value="">Anyone visible</option>
+      {% for uploader in uploaders %}<option value="{{ uploader.pk }}"{% if filters.uploader == uploader.pk|stringformat:"s" %} selected{% endif %}>{{ uploader.get_full_name|default:uploader.username }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="document-date-from">Uploaded from</label>
+    <input id="document-date-from" class="form-control" type="date" name="date_from" value="{{ filters.date_from }}">
+  </div>
+  <div class="field-wrap">
+    <label for="document-date-to">Uploaded to</label>
+    <input id="document-date-to" class="form-control" type="date" name="date_to" value="{{ filters.date_to }}">
+  </div>
+  <button class="button button-primary" type="submit">Search</button>
+  {% if has_search %}<a class="button button-secondary" href="{% url 'document_list' %}">Clear</a>{% endif %}
+</form>
+
+<div id="document-results" data-live-results>
+{% if project_folders %}
+  <section class="document-folders" aria-label="Files organized by project and category">
+    {% for project_folder in project_folders %}
+      <details class="document-folder document-project-folder">
+        <summary>
+          <span class="document-folder-icon" aria-hidden="true">&#128193;</span>
+          <span class="document-folder-info">
+            <strong>{{ project_folder.name }}</strong>
+            {% if project_folder.code %}<small>{{ project_folder.code }} · {{ project_folder.document_count }} file{{ project_folder.document_count|pluralize }}</small>{% else %}<small>{{ project_folder.document_count }} file{{ project_folder.document_count|pluralize }}</small>{% endif %}
+          </span>
+          <span class="document-folder-chevron" aria-hidden="true">&#8964;</span>
+        </summary>
+        <div class="document-folder-content">
+          {% if project_folder.categories %}
+            <div class="document-category-folders">
+              {% for folder in project_folder.categories %}
+                <details class="document-folder document-category-folder">
+                  <summary>
+                    <span class="document-folder-icon" aria-hidden="true">&#128196;</span>
+                    <span class="document-folder-info">
+                      <strong>{{ folder.name }}</strong>
+                      <small>{{ folder.documents|length }} file{{ folder.documents|length|pluralize }}</small>
+                    </span>
+                    <span class="document-folder-chevron" aria-hidden="true">&#8964;</span>
+                  </summary>
+                  <div class="document-folder-content">
+                    <div class="table-wrap">
+                      <table>
+                        <thead><tr><th>File</th><th>Related to</th><th>Uploaded by</th><th>Status</th><th>Uploaded</th><th>Open</th></tr></thead>
+                        <tbody>
+                          {% for document in folder.documents %}
+                            {% can_download_project_data document.project as can_download_document %}
+                            <tr>
+                              <td><span class="table-primary">{{ document.title }}</span><small class="table-secondary">{{ document.original_name }}</small><small class="table-secondary">{{ document.source_label }}{% if document.version %} · {{ document.version }}{% endif %}</small></td>
+                              <td>{% if document.related_url %}<a href="{{ document.related_url }}">{{ document.related_label }}</a>{% else %}<span class="table-primary">{{ document.related_label }}</span>{% endif %}{% if document.related_meta %}<small class="table-secondary">{{ document.related_meta|linebreaksbr }}</small>{% endif %}</td>
+                              <td>{{ document.owner_name }}</td>
+                              <td>{% if document.review_status %}<small class="review-status {% if document.review_status == 'Changes requested' %}review-status-returned{% elif document.review_status == 'Approved' %}review-status-approved{% endif %}">{{ document.review_status }}</small>{% if document.review_comment %}<small class="table-secondary">{{ document.review_comment }}</small>{% endif %}{% else %}—{% endif %}</td>
+                              <td>{{ document.uploaded_at|date:"d M Y, H:i" }}</td>
+                              <td>
+                                {% if document.preview_type %}<a class="small-link file-preview-link" href="{{ document.preview_url }}" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %}
+                                {% if can_download_document %}<a class="icon-link" href="{{ document.file_url }}" aria-label="Download {{ document.title }}">&#8595;</a>{% endif %}
+                                {% if document.source_document %}{% include "business/document_report_action.html" with document=document.source_document %}{% endif %}
+                              </td>
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </details>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted">No files have been uploaded to this project yet.</p>
+          {% endif %}
+        </div>
+      </details>
+    {% endfor %}
+  </section>
+{% else %}
+  <section class="panel">
+    <div class="empty-state">
+      <div class="empty-icon">&#128196;</div>
+      {% if has_search %}
+      <h3>No matching files</h3>
+      <p>Change your search or filters and try again.</p>
+      {% else %}
+      <h3>No files yet</h3>
+      <p>Upload a file or check back after files are added to a project, task, inspection, or finance record.</p>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
+</div>
+<script>
+  (() => {
+    const toggle = document.getElementById("document-search-toggle");
+    const searchForm = document.getElementById("document-search-form");
+    const uploadAction = document.getElementById("document-upload-action");
+    if (!toggle || !searchForm) return;
+    const syncSearchVisibility = () => {
+      searchForm.hidden = !toggle.open;
+      if (uploadAction) uploadAction.hidden = toggle.open;
+    };
+    toggle.addEventListener("toggle", syncSearchVisibility);
+    syncSearchVisibility();
+  })();
+</script>
+{% endblock %}

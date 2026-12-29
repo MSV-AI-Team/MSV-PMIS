@@ -1,0 +1,21 @@
+{% extends "business/base.html" %}
+{% block title %}Audit history{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">ACCOUNTABILITY</p><h1>Audit history</h1><p class="muted">Search who changed project records, when, and what action they took.</p></div></section>
+<form method="get" action="{% url 'audit_history' %}" class="panel report-filters" data-live-filter>
+  <div class="field-wrap"><label for="audit-search">Search</label><input id="audit-search" class="form-control" name="q" value="{{ filters.q }}" placeholder="Project, action, record, or detail"></div>
+  <div class="field-wrap"><label for="audit-project">Project</label><select id="audit-project" class="form-control" name="project"><option value="">All visible projects</option>{% for project in projects %}<option value="{{ project.pk }}"{% if filters.project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.code }} · {{ project.name }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="audit-actor">Person</label><select id="audit-actor" class="form-control" name="actor"><option value="">Anyone in visible history</option>{% for actor in actors %}<option value="{{ actor.pk }}"{% if filters.actor == actor.pk|stringformat:"s" %} selected{% endif %}>{{ actor.get_full_name|default:actor.username }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="audit-action">Action</label><input id="audit-action" class="form-control" name="action" value="{{ filters.action }}" placeholder="e.g. finance.approved"></div>
+  <div class="field-wrap"><label for="audit-object">Record type</label><select id="audit-object" class="form-control" name="object_type"><option value="">All record types</option>{% for object_type in object_types %}<option value="{{ object_type }}"{% if filters.object_type == object_type %} selected{% endif %}>{{ object_type }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="audit-date-from">From</label><input id="audit-date-from" class="form-control" type="date" name="date_from" value="{{ filters.date_from }}"></div>
+  <div class="field-wrap"><label for="audit-date-to">To</label><input id="audit-date-to" class="form-control" type="date" name="date_to" value="{{ filters.date_to }}"></div>
+  <button class="button button-primary" type="submit">Filter</button><a class="button button-secondary" href="{% url 'audit_history' %}">Clear</a>
+</form>
+<section id="audit-results" data-live-results class="panel table-panel">
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Person</th><th>Project</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody>
+  {% for event in page_obj %}<tr><td>{{ event.created_at|date:"d M Y, H:i" }}</td><td>{{ event.actor.get_full_name|default:event.actor.username|default:"Former user" }}</td><td>{% if event.project %}{{ event.project.code }} · {{ event.project.name }}{% else %}—{% endif %}</td><td>{{ event.action }}</td><td>{{ event.object_type }} #{{ event.object_id }}</td><td>{{ event.details|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6"><div class="empty-state compact"><p>No audit events match these filters.</p></div></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if page_obj.has_other_pages %}<div class="pagination-row">{% if page_obj.has_previous %}<a class="button button-secondary" href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="button button-secondary" href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Payment details{% endblock %}
+{% block content %}
+<section class="page-heading documents-page-heading">
+  <div>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Payment details</h1>
+    <p class="muted">Upload and view RA Bills for projects you are assigned to.</p>
+  </div>
+  <div class="documents-page-actions">
+    <details id="payment-search-toggle" class="document-search-toggle" {% if has_search or sort != "newest" %}open{% endif %}>
+      <summary class="button button-primary">Search</summary>
+    </details>
+    {% if can_upload %}<button id="payment-upload-toggle" class="button button-primary" type="button" aria-expanded="{% if upload_open %}true{% else %}false{% endif %}" {% if has_search or sort != "newest" %}hidden{% endif %}>{% if upload_open %}Close upload{% else %}Upload RA Bills{% endif %}</button>{% endif %}
+  </div>
+</section>
+
+{% if can_upload %}
+<section id="payment-upload-panel" class="panel form-panel payment-upload-panel" {% if not upload_open %}hidden{% endif %}>
+  <div class="panel-heading"><div><h2>Upload RA Bills</h2><p class="muted">Choose an assigned project. You can select multiple files.</p></div></div>
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field-wrap">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-actions"><button class="button button-primary" type="submit">Upload RA Bills</button></div>
+  </form>
+</section>
+{% endif %}
+
+<form id="payment-search-form" method="get" class="panel document-search payment-search" role="search" aria-label="Search RA Bills" data-live-filter {% if not has_search and sort == "newest" %}hidden{% endif %}>
+  <div class="field-wrap">
+    <label for="ra-bill-name-search">Bill or file name</label>
+    <input id="ra-bill-name-search" class="form-control" type="search" name="name" value="{{ search_name }}" placeholder="Full name or part of a name">
+  </div>
+  <div class="field-wrap">
+    <label for="ra-bill-date-search">Upload date</label>
+    <input id="ra-bill-date-search" class="form-control" type="date" name="date" value="{{ search_date }}">
+  </div>
+  <div class="field-wrap">
+    <label for="ra-bill-sort">Sort by</label>
+    <select id="ra-bill-sort" class="form-control" name="sort">
+      <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+      <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest first</option>
+      <option value="name_az" {% if sort == "name_az" %}selected{% endif %}>Name A to Z</option>
+      <option value="name_za" {% if sort == "name_za" %}selected{% endif %}>Name Z to A</option>
+    </select>
+  </div>
+  <button class="button button-primary" type="submit">Search</button>
+  {% if has_search or sort != "newest" %}<a class="button button-secondary" href="{% url 'payment_details' %}">Clear</a>{% endif %}
+</form>
+
+<section id="payment-results" data-live-results class="panel table-panel">
+  <div class="panel-heading"><div><h2>RA Bills</h2><p class="muted">Payment documents uploaded by workspace users.</p></div></div>
+  {% if documents %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>RA Bill</th><th>Project</th><th>File name</th><th>Uploaded by</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>
+          {% for document in documents %}
+            {% can_download_project_data document.project as can_download_document %}
+            <tr>
+              <td><span class="table-primary">{{ document.title }}</span></td>
+              <td><a href="{% url 'project_detail' document.project_id %}">{{ document.project.code }} · {{ document.project.name }}</a></td>
+              <td>{{ document.original_name }}</td>
+              <td>{{ document.owner.get_full_name|default:document.owner.username }}</td>
+              <td>{{ document.uploaded_at|date:"d M Y" }}</td>
+              <td>{% if document.preview_type %}<a class="small-link file-preview-link" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %} {% if can_download_document %}<a class="icon-link" href="{% url 'document_download' document.pk %}" aria-label="Download {{ document.title }}">&#8595;</a>{% endif %}{% include "business/document_report_action.html" with document=document %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">&#8377;</div>
+      {% if has_search %}
+      <h3>No matching RA Bills</h3>
+      <p>Try another bill name or upload date.</p>
+      {% else %}
+      <h3>No RA Bills uploaded yet</h3>
+      {% if can_upload %}<p>Select Upload RA Bills above to add a payment document.</p>{% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+<script>
+  (() => {
+    const searchToggle = document.getElementById("payment-search-toggle");
+    const searchForm = document.getElementById("payment-search-form");
+    const uploadToggle = document.getElementById("payment-upload-toggle");
+    const uploadPanel = document.getElementById("payment-upload-panel");
+    if (!searchToggle || !searchForm) return;
+
+    const syncSearchVisibility = () => {
+      searchForm.hidden = !searchToggle.open;
+      if (searchToggle.open && uploadPanel) uploadPanel.hidden = true;
+      if (uploadToggle) {
+        uploadToggle.hidden = searchToggle.open;
+        uploadToggle.setAttribute("aria-expanded", String(uploadPanel && !uploadPanel.hidden));
+        uploadToggle.textContent = uploadPanel && !uploadPanel.hidden ? "Close upload" : "Upload RA Bills";
+      }
+    };
+
+    searchToggle.addEventListener("toggle", syncSearchVisibility);
+    if (uploadToggle && uploadPanel) {
+      uploadToggle.addEventListener("click", () => {
+        const willOpen = uploadPanel.hidden;
+        if (willOpen) searchToggle.open = false;
+        uploadPanel.hidden = !willOpen;
+        syncSearchVisibility();
+      });
+    }
+    syncSearchVisibility();
+  })();
+</script>
+{% endblock %}

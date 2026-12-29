@@ -1,0 +1,15 @@
+{% extends "business/base.html" %}
+{% block title %}New direct message{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow"><a href="{% url 'admin_message_list' %}">ADMIN MESSAGES</a></p><h1>New direct message</h1><p class="muted">Start a private conversation with a PMS user. They can reply from their Messages tab.</p></div><a class="button button-secondary" href="{% url 'admin_message_list' %}">Back to inbox</a></section>
+<form method="post" class="panel form-panel message-compose-form">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="stack-form">
+    {% for field in form.visible_fields %}
+      <div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+    {% endfor %}
+    <div class="form-actions"><a class="button button-secondary" href="{% url 'admin_message_list' %}">Cancel</a><button class="button button-primary" type="submit">Send message</button></div>
+  </div>
+</form>
+{% endblock %}

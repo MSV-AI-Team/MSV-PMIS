@@ -1,0 +1,111 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{% url 'project_list' %}">Projects</a><span>/</span><span>{{ project.code }}</span></div>
+{% can_download_project_data project as can_download_project_files %}
+<section class="page-heading project-heading"><div><p class="eyebrow">{{ project.code }} · {{ project.client_name|default:"PROJECT"|upper }}</p><h1>{{ project.name }}</h1><p class="muted">{{ project.description|default:"Project workspace and assigned work." }}</p><p class="project-value-line"><span>Cost: {{ project.cost|indian_cost }}</span><span>Physical completion: {{ project.physical_completion_percent }}%</span><span>Financial completion: {{ project.financial_completion_percent }}%</span>{% if can_edit_project_completion %}<a class="button button-secondary button-small" href="{% url 'project_progress_update' project.pk %}">Update progress</a>{% endif %}</p></div>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</section>
+{% if can_manage_project_overview %}<div class="project-overview-edit-action"><a class="button button-secondary" href="{% url 'project_overview_update' project.pk %}">Edit scope, issues, stretches &amp; layout</a></div>{% endif %}
+<section class="project-meta-grid"><div><small>Start date</small><strong>{{ project.start_date|date:"d M Y"|default:"Not set" }}</strong></div><div><small>Due date</small><strong class="{% if project|is_overdue %}due-date-overdue{% endif %}">{% if project|is_overdue %}Overdue - {% endif %}{{ project.due_date|date:"d M Y"|default:"Not set" }}</strong></div><div><small>Team members</small><strong>{{ members|length }}</strong></div><div><small>Tasks</small><strong>{{ tasks|length }}</strong></div></section>
+<div class="content-grid">
+  {% if can_view_tasks %}<section class="panel panel-wide"><div class="panel-heading"><div><h2>Tasks</h2><p class="muted">Project work and due dates</p></div>{% if can_create_task %}<a class="button button-primary" href="{% url 'task_create' project.pk %}">＋ New task</a>{% endif %}</div>
+    {% if tasks %}<div class="table-wrap"><table><thead><tr><th>Task</th><th>Assignee</th><th>Completion</th><th>Priority</th><th>Status</th><th>Due</th><th></th></tr></thead><tbody>{% for task in tasks %}<tr><td><span class="table-primary">{{ task.title }}</span></td><td>{% if task.assigned_to %}{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}{% else %}Unassigned{% endif %}</td><td><div class="task-progress"><div class="task-progress-track" role="progressbar" aria-label="{{ task.title }} completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ task.completion_percent }}"><span style="width: {{ task.completion_percent }}%"></span></div><small>{{ task.completion_percent }}%</small></div></td><td><span class="priority priority-{{ task.priority }}">{{ task.get_priority_display }}</span></td><td>{% if task|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ task.get_status_display }}</span>{% else %}<span class="status-pill status-{{ task.status }}">{{ task.get_status_display }}</span>{% endif %}</td><td>{% if task.due_date %}<span class="{% if task|is_overdue %}due-date-overdue{% endif %}">{% if task|is_overdue %}Overdue - {% endif %}{{ task.due_date|date:"d M Y" }}</span>{% else %}—{% endif %}</td><td>{% if task.id in editable_task_ids %}<a class="icon-link" href="{% url 'task_update' project.pk task.pk %}" aria-label="Edit {{ task.title }}">✎</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state compact"><p>No tasks have been added to this project.</p></div>{% endif %}
+  </section>{% endif %}
+  <section class="panel"><div class="panel-heading"><div><h2>Project team</h2><p class="muted">Assigned members only</p></div></div><div class="member-list">{% for membership in members %}<div class="member-row"><span class="avatar avatar-small">{{ membership.user.first_name|first|default:membership.user.username|first|upper }}</span><div><strong>{{ membership.user.get_full_name|default:membership.user.username }}</strong><small>{{ membership.project_role|default:"Team member" }}</small></div></div>{% empty %}<p class="muted">No team members listed.</p>{% endfor %}</div></section>
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Remarks</h2><p class="muted">Messages shared with everyone assigned to this project.</p></div>
+    </div>
+    {% if can_post_project_remarks %}
+      <form method="post" action="{% url 'project_remark_create' project.pk %}" class="stack-form">
+        {% csrf_token %}
+        <div class="field-wrap">
+          <label for="{{ remark_form.text.id_for_label }}">Write a message</label>
+          {{ remark_form.text }}
+          {% for error in remark_form.text.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">Send message</button></div>
+      </form>
+    {% endif %}
+    <div class="simple-list">
+      {% for remark in remarks %}
+        <div class="simple-list-row">
+          <span class="file-icon">✎</span>
+          <span>
+            <strong>Name: {{ remark.author_display_name|default:"Former user" }}</strong>
+            <small>Designation: {{ remark.author_designation|default:"Not specified" }}</small>
+            <small>Mobile number: {{ remark.author_mobile_number|default:"Not provided" }}</small>
+            <small>{{ remark.created_at|date:"d M Y, H:i" }}</small>
+            <p class="project-remark-text">{{ remark.text|linebreaksbr }}</p>
+          </span>
+          {% if can_delete_project_remarks %}
+            <form class="project-remark-delete" method="post" action="{% url 'project_remark_delete' project.pk remark.pk %}">
+              {% csrf_token %}
+              <button class="text-button" type="submit" onclick="return confirm('Delete this remark?')">Delete</button>
+            </form>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">No remarks yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% if can_view_documents %}
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Documents</h2><p class="muted">Project files</p></div>{% if can_create_document %}<a class="small-link" href="{% url 'document_create' %}">Upload</a>{% endif %}</div>
+    <div class="simple-list">
+      {% for document in documents %}
+        {% if document.preview_type %}<a class="simple-list-row" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">
+        {% elif can_download_project_files %}<a class="simple-list-row" href="{% url 'document_download' document.pk %}">
+        {% else %}<div class="simple-list-row">
+        {% endif %}
+          <span class="file-icon">▤</span><span><strong>{{ document.title }}</strong><small>{{ document.document_type_label|default:"Uncategorized" }} · {{ document.original_name }} · {{ document.uploaded_at|date:"d M Y" }}{% if document.report_start_date %} · {% if document.document_type == "dpr" %}{{ document.report_start_date|date:"d M Y" }}{% else %}{{ document.report_start_date|date:"d M" }} to {{ document.report_end_date|date:"d M Y" }}{% endif %}{% endif %}</small></span>
+          <span class="row-arrow">{% if document.preview_type %}Preview{% elif can_download_project_files %}Download{% endif %}</span>
+        {% if document.preview_type or can_download_project_files %}</a>{% else %}</div>{% endif %}
+      {% empty %}<p class="muted">No project documents yet.</p>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% if can_view_inspections %}<section class="panel"><div class="panel-heading"><div><h2>Inspections</h2><p class="muted">Recent site checks</p></div><div class="button-row">{% if can_manage_inspection_setup %}<a class="small-link" href="{% url 'project_inspection_setup' project.pk %}">Stages &amp; checklist</a>{% endif %}{% if can_create_inspection %}<a class="small-link" href="{% url 'inspection_create' project.pk %}">New inspection</a>{% endif %}</div></div><div class="simple-list">{% for inspection in inspections %}<a class="simple-list-row" href="{% url 'inspection_detail' inspection.pk %}"><span class="inspection-icon">✓</span><span><strong>{{ inspection.title }}</strong><small>{{ inspection.stage.name|default:"No stage" }} · {{ inspection.inspected_on|date:"d M Y" }}</small></span><span class="status-pill status-{{ inspection.status }}">{{ inspection.get_status_display }}</span></a>{% empty %}<p class="muted">No inspections recorded yet.</p>{% endfor %}</div></section>{% endif %}
+  {% if can_view_attendance %}<section class="panel"><div class="panel-heading"><div><h2>Project attendance</h2><p class="muted">Attendance records and check-in activity</p></div><a class="small-link" href="{% url 'project_attendance' project.pk %}">Open attendance</a></div><p class="muted">{% if can_record_attendance %}Record and review site check-ins for this project.{% else %}View attendance records for this project.{% endif %}</p></section>{% endif %}
+  {% if can_view_tasks %}
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Task files</h2><p class="muted">Optional files and photos attached to tasks</p></div></div>
+    {% if task_attachments or legacy_task_attachments %}
+      {% for attachment in task_attachments %}
+        <div class="simple-list-row"><span class="file-icon">▤</span><span><strong>{{ attachment.task.title }}</strong><small>
+          {% if attachment.preview_type %}<a href="{% url 'task_attachment_open' project.pk attachment.pk %}?preview=1" data-file-preview data-preview-type="{{ attachment.preview_type }}" data-preview-name="{{ attachment.original_name }}">{{ attachment.original_name }}</a>
+          {% elif can_download_project_files %}<a href="{% url 'task_attachment_open' project.pk attachment.pk %}">{{ attachment.original_name }}</a>
+          {% else %}{{ attachment.original_name }}{% endif %}
+          {% if can_download_project_files %} · <a href="{% url 'task_attachment_open' project.pk attachment.pk %}">Download</a>{% endif %}
+        </small></span></div>
+      {% endfor %}
+      {% for task in legacy_task_attachments %}
+        <div class="simple-list-row"><span class="file-icon">▤</span><span><strong>{{ task.title }}</strong><small>
+          {% if task.attachment_preview_type %}<a href="{% url 'task_attachment_download' project.pk task.pk %}?preview=1" data-file-preview data-preview-type="{{ task.attachment_preview_type }}" data-preview-name="{{ task.attachment_original_name }}">{{ task.attachment_original_name }}</a>
+          {% elif can_download_project_files %}<a href="{% url 'task_attachment_download' project.pk task.pk %}">{{ task.attachment_original_name }}</a>
+          {% else %}{{ task.attachment_original_name }}{% endif %}
+          {% if can_download_project_files %} · <a href="{% url 'task_attachment_download' project.pk task.pk %}">Download</a>{% endif %}
+        </small></span></div>
+      {% endfor %}
+    {% else %}<div class="empty-state compact"><p>No task files attached.</p></div>{% endif %}
+  </section>
+  {% endif %}
+  {% if can_view_finance %}
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Project finance</h2><p class="muted">E-Invoices, RA Bills (SOC), and Escalation Bills (PVC)</p></div>{% if can_create_finance %}<a class="small-link" href="{% url 'finance_create' %}?project={{ project.pk }}">Add record</a>{% endif %}</div>
+    <div class="simple-list">
+      {% for record in financial_records %}
+        <div class="simple-list-row"><span class="file-icon">$</span><span><strong>{{ record.get_record_type_display }} · {{ record.amount|indian_cost }}</strong><small>{{ record.reference|default:"No reference" }}{% if record.period_start_date and record.period_end_date %} · Period {{ record.period_start_date|date:"d M Y" }} to {{ record.period_end_date|date:"d M Y" }}{% endif %}{% if record.counterparty %} · {{ record.counterparty }}{% endif %} · <span class="status-pill status-{{ record.status }}{% if record|is_overdue %} status-overdue{% endif %}">{% if record|is_overdue %}Overdue - {% endif %}{{ record.get_status_display }}</span>{% if record.due_date %} · <span class="{% if record|is_overdue %}due-date-overdue{% endif %}">{% if record|is_overdue %}Overdue - {% endif %}Due {{ record.due_date|date:"d M Y" }}</span>{% endif %}</small></span>
+          {% if record.attachment %}<span class="file-preview-actions">
+            {% if record.preview_type %}<a class="small-link file-preview-link" href="{% url 'finance_attachment' record.pk %}?preview=1" data-file-preview data-preview-type="{{ record.preview_type }}" data-preview-name="{{ record.attachment_name }}">Preview</a>{% endif %}
+            {% if can_download_project_files %}<a class="row-arrow" href="{% url 'finance_attachment' record.pk %}" aria-label="Download {{ record.attachment_name }}">Download</a>{% endif %}
+          </span>{% endif %}
+        </div>
+      {% empty %}<p class="muted">No financial records yet.</p>{% endfor %}
+    </div>
+    <a class="small-link" href="{% url 'finance_list' %}?project={{ project.pk }}">Open finance register</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

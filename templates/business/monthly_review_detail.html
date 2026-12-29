@@ -1,0 +1,39 @@
+{% extends "business/base.html" %}
+{% block title %}{{ review.project.code }} Monthly Review{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">MONTHLY PROJECT REVIEW</p><h1>{{ review.project.name }}</h1><p class="muted">{{ review.project.code }} · {{ review.review_month|date:"F Y" }}</p></div>
+  <div class="button-row"><a class="button button-secondary" href="{% url 'monthly_reviews' %}">All reviews</a><a class="button button-secondary" href="{% url 'monthly_review_download_word' review.pk %}">Download Word</a>{% if can_edit %}<a class="button button-primary" href="{% url 'monthly_review_edit' review.pk %}">Edit review</a>{% endif %}</div>
+</section>
+<section class="panel monthly-review-summary-meta">
+  {% if review.status == "submitted" %}<span class="status-pill status-completed">{{ review.get_status_display }}</span>{% else %}<span class="status-pill status-{{ review.status }}">{{ review.get_status_display }}</span>{% endif %}
+  <span>Assigned to <strong>{{ review.assigned_to.get_full_name|default:review.assigned_to.username|default:"Not assigned" }}</strong></span>
+  <span>Assigned by <strong>{{ review.created_by.get_full_name|default:review.created_by.username|default:"Former user" }}</strong></span>
+  {% if review.updated_by %}<span>Last updated by <strong>{{ review.updated_by.get_full_name|default:review.updated_by.username }}</strong></span>{% endif %}
+  {% if review.submitted_at %}<span>Submitted {{ review.submitted_at|date:"d M Y, H:i" }}</span>{% endif %}
+  <span>Updated {{ review.updated_at|date:"d M Y, H:i" }}</span>
+</section>
+
+{% for section in review_sections %}
+  <details class="panel monthly-review-section" {% if forloop.first %}open{% endif %}>
+    <summary><span>{{ section.title }}</span><span class="monthly-review-chevron">⌄</span></summary>
+    {% if section.help %}<p class="muted monthly-review-section-help">{{ section.help }}</p>{% endif %}
+    {% for grid in section.tables %}
+      <div class="monthly-review-table-block">
+        <h2>{{ grid.title }}</h2>
+        <div class="table-wrap"><table class="monthly-review-table monthly-review-readonly-table">
+          <thead><tr>{% for header in grid.headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for row in grid.rows %}<tr>{% for cell in row.cells %}<td>
+              {% if cell.kind == "field" %}<strong class="monthly-review-cell-label">{{ cell.label }}</strong>{% if cell.value %}{{ cell.value|linebreaksbr }}{% else %}<span class="muted">—</span>{% endif %}
+              {% elif cell.kind == "project" %}{{ review.project.code }} · {{ review.project.name }}
+              {% elif cell.kind == "review_month" %}{{ review.review_month|date:"F Y" }}
+              {% else %}{{ cell.text }}{% endif %}
+            </td>{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    {% endfor %}
+  </details>
+{% endfor %}
+{% endblock %}

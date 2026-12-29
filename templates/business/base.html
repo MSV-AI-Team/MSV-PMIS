@@ -1,0 +1,471 @@
+{% load static access_tags %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1557a0">
+  <link rel="icon" href="{% static 'business/favicon.ico' %}" type="image/x-icon">
+  <link rel="manifest" href="{% static 'business/manifest.webmanifest' %}">
+  <title>{% block title %}Workspace{% endblock %} | Project Monitoring Information System</title>
+  <link rel="stylesheet" href="{% static 'business/app.css' %}?v=20261214-status-colors">
+</head>
+<body>
+  <header class="topbar pmis-page-header">
+    <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-controls="workspace-sidebar" aria-expanded="false">☰</button>
+    <a class="pmis-header-brand" href="{% url 'dashboard' %}" aria-label="{{ company_name }} dashboard">
+      <span class="pmis-header-logo"><img src="{% static 'business/logo.png' %}" alt="MSV logo"></span>
+      <span class="pmis-header-divider" aria-hidden="true"></span>
+      <span class="pmis-header-title"><strong>PMIS</strong><small>Project Monitoring Information System</small></span>
+    </a>
+    <div class="pmis-header-scenery" aria-hidden="true"></div>
+    <div class="pmis-header-actions">
+      {% can "notifications" "view" as header_can_view_notifications %}{% if header_can_view_notifications %}
+      <a class="pmis-header-notifications{% if request.resolver_match.url_name == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" aria-label="Open notifications{% if notification_unread_count %}, {{ notification_unread_count }} unread{% endif %}" title="Notifications">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg>
+        {% if notification_unread_count %}<span class="pmis-header-notification-count" aria-hidden="true">{% if notification_unread_count > 99 %}99+{% else %}{{ notification_unread_count }}{% endif %}</span>{% endif %}
+      </a>{% endif %}
+      <details class="pmis-account-menu">
+        <summary class="pmis-header-user" aria-label="Account options">
+          <span class="pmis-header-avatar">{{ request.user.first_name|first|default:request.user.username|first|upper }}</span>
+          <span class="pmis-header-user-copy"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.business_profile.role.name|default:"MSV PMIS User" }}</small></span>
+          <span class="pmis-header-account-caret" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="pmis-account-dropdown">
+          <div class="pmis-account-dropdown-user"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.business_profile.role.name|default:"MSV PMIS User" }}</small></div>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit"><span aria-hidden="true">↪</span> Sign out</button></form>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar" id="workspace-sidebar">
+      {% is_app_admin as current_user_is_admin %}
+      <div class="sidebar-workspace-heading">
+        <div class="nav-label">WORKSPACE</div>
+        <button class="sidebar-collapse-toggle" id="sidebar-collapse-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"></path></svg>
+        </button>
+      </div>
+      <label class="nav-search" for="workspace-menu-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg>
+        <input id="workspace-menu-search" type="search" placeholder="Search menu..." autocomplete="off" aria-label="Search workspace menu">
+      </label>
+      <nav class="side-nav">
+        <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><span class="nav-icon">⌂</span>My dashboard</a>
+        <a href="{% url 'my_profile' %}" class="{% if request.resolver_match.url_name == 'my_profile' %}active{% endif %}"><span class="nav-icon">◉</span>My profile</a>
+        {% can "projects" "view" as show_projects %}{% can_see_project_list_menu as show_project_list %}{% if show_project_list %}<a href="{% url 'project_list' %}" class="{% if request.resolver_match.url_name == 'project_list' or request.resolver_match.url_name == 'project_detail' %}active{% endif %}"><span class="nav-icon">▦</span>Projects</a>{% endif %}
+        {% can "documents" "view" as show_documents %}{% if show_documents %}<a href="{% url 'document_list' %}" class="{% if request.resolver_match.url_name == 'document_list' %}active{% endif %}"><span class="nav-icon">▤</span>Documents</a>{% endif %}
+        {% if show_projects and show_documents %}<a href="{% url 'mobilization' %}" class="{% if request.resolver_match.url_name == 'mobilization' %}active{% endif %}"><span class="nav-icon nav-icon-personnel" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M16 5.5a3 3 0 0 1 0 5.8M17 14a4.5 4.5 0 0 1 3.5 4.4V20"></path></svg></span>Mobilization</a>{% endif %}
+        {% can "inspections" "view" as show_inspections %}{% if show_inspections %}<a href="{% url 'inspection_list' %}" class="{% if request.resolver_match.url_name == 'inspection_list' %}active{% endif %}"><span class="nav-icon">✓</span>Inspections</a>{% endif %}
+        {% can_access_monthly_reviews as show_monthly_reviews %}{% if show_monthly_reviews %}<a href="{% url 'monthly_reviews' %}" class="{% if request.resolver_match.url_name == 'monthly_reviews' or request.resolver_match.url_name == 'monthly_review_new' or request.resolver_match.url_name == 'monthly_review_detail' or request.resolver_match.url_name == 'monthly_review_edit' or request.resolver_match.url_name == 'monthly_review_download_word' %}active{% endif %}"><span class="nav-icon">▤</span>Monthly Reviews</a>{% endif %}
+        {% can_view_enabled_attendance as show_site_attendance %}{% if show_site_attendance %}<a href="{% url 'site_attendance_list' %}" class="{% if request.resolver_match.url_name == 'site_attendance_list' or request.resolver_match.url_name == 'project_attendance' %}active{% endif %}"><span class="nav-icon">◷</span>Attendance</a>{% endif %}
+        {% can "reports" "view" as show_reports %}{% if show_reports %}<a href="{% url 'reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}"><span class="nav-icon">▥</span>Reports</a>{% endif %}
+        {% can_view_audit_history as show_audit_history %}{% if show_audit_history %}<a href="{% url 'audit_history' %}" class="{% if request.resolver_match.url_name == 'audit_history' %}active{% endif %}"><span class="nav-icon">≡</span>Audit history</a>{% endif %}
+        {% can "finance" "view" as show_finance %}{% if show_finance %}<a href="{% url 'finance_list' %}" class="{% if request.resolver_match.url_name == 'finance_list' or request.resolver_match.url_name == 'finance_create' or request.resolver_match.url_name == 'finance_edit' %}active{% endif %}"><span class="nav-icon">$</span>Finance</a>{% endif %}
+        {% can "notifications" "view" as show_notifications %}{% if show_notifications %}<a href="{% url 'notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}active{% endif %}"><span class="nav-icon">◉</span>Notifications</a>{% endif %}
+        <a href="{% if current_user_is_admin %}{% url 'admin_message_list' %}{% else %}{% url 'user_messages' %}{% endif %}" class="{% if request.resolver_match.url_name == 'user_messages' or request.resolver_match.url_name == 'user_message_thread' or request.resolver_match.url_name == 'user_message_reply' or request.resolver_match.url_name == 'admin_message_list' or request.resolver_match.url_name == 'admin_message_new' or request.resolver_match.url_name == 'admin_message_detail' %}active{% endif %}"><span class="nav-icon">✉</span>Messages</a>
+        {% can "documents" "approve" as can_review_documents %}{% can "inspections" "approve" as can_review_inspections %}{% can "tasks" "approve" as can_review_tasks %}
+        {% if can_review_documents or can_review_inspections or can_review_tasks %}<a href="{% url 'review_queue' %}" class="{% if request.resolver_match.url_name == 'review_queue' %}active{% endif %}"><span class="nav-icon">✓</span>Reviews</a>{% endif %}
+      </nav>
+      <div class="sidebar-footer">
+        {% if current_user_is_admin %}<div class="sidebar-bottom"><a href="{% url 'admin_dashboard' %}" class="{% if request.resolver_match.url_name == 'admin_dashboard' or request.resolver_match.url_name == 'admin_user_list' or request.resolver_match.url_name == 'admin_user_create' or request.resolver_match.url_name == 'admin_user_edit' or request.resolver_match.url_name == 'admin_message_list' or request.resolver_match.url_name == 'admin_message_new' or request.resolver_match.url_name == 'admin_message_detail' %}active{% endif %}">Administration <span>↗</span></a></div>{% endif %}
+      </div>
+    </aside>
+    <main class="main-area">
+      <div class="page-content">
+        {% if request.resolver_match.url_name != "dashboard" %}<a class="global-back-button" id="global-back-button" href="{% url 'dashboard' %}" aria-label="Go back">Back</a>{% endif %}
+        <div id="connection-status" class="connection-status" role="status" aria-live="polite" hidden>You are offline. Previously opened pages may be unavailable, and changes will not sync until you reconnect.</div>
+        {% if project_assignment_conflict %}<div class="alert alert-error" role="alert">Your role permits one assigned project, but your account has multiple active project assignments. Project access is paused until Admin corrects the assignments.</div>{% endif %}
+        {% if messages %}<div class="messages">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        {% block content %}{% endblock %}
+      </div>
+      <footer class="footer">{{ company_name }} <span>·</span> Business workspace</footer>
+    </main>
+  </div>
+  <dialog class="file-preview-dialog" id="file-preview-dialog" aria-labelledby="file-preview-title">
+    <div class="file-preview-dialog-heading">
+      <strong id="file-preview-title">File preview</strong>
+      <div class="file-preview-dialog-actions">
+        {% if can_expand_file_preview %}<a id="file-preview-expand" class="button button-secondary" href="#" target="_blank" rel="noopener noreferrer">Expand in new tab</a>{% endif %}
+        <button class="button button-secondary" id="file-preview-close" type="button">Close</button>
+      </div>
+    </div>
+    <div class="file-preview-content" id="file-preview-content"></div>
+  </dialog>
+  <script>
+    document.getElementById("global-back-button")?.addEventListener("click", (event) => {
+      if (!document.referrer || window.history.length < 2) return;
+      try {
+        if (new URL(document.referrer).origin !== window.location.origin) return;
+        event.preventDefault();
+        window.history.back();
+      } catch (_) {}
+    });
+
+    const sidebar = document.getElementById("workspace-sidebar");
+    const mainArea = document.querySelector(".main-area");
+    const collapseToggle = document.getElementById("sidebar-collapse-toggle");
+    const menuToggle = document.getElementById("mobile-menu-toggle");
+    const menuSearch = document.getElementById("workspace-menu-search");
+    const sideNav = sidebar?.querySelector(".side-nav");
+    const sideNavScrollKey = "workspace-side-nav-scroll";
+    const saveSideNavScroll = () => {
+      if (!sideNav) return;
+      try { sessionStorage.setItem(sideNavScrollKey, String(sideNav.scrollTop)); } catch (_) {}
+    };
+    const restoreSideNavScroll = () => {
+      if (!sideNav) return;
+      try {
+        const previousScroll = Number(sessionStorage.getItem(sideNavScrollKey));
+        if (Number.isFinite(previousScroll)) sideNav.scrollTop = previousScroll;
+      } catch (_) {}
+      const activeLink = sideNav.querySelector("a.active:not([hidden])");
+      if (!activeLink) return;
+      const navBounds = sideNav.getBoundingClientRect();
+      const activeBounds = activeLink.getBoundingClientRect();
+      if (activeBounds.top < navBounds.top) sideNav.scrollTop -= navBounds.top - activeBounds.top;
+      else if (activeBounds.bottom > navBounds.bottom) sideNav.scrollTop += activeBounds.bottom - navBounds.bottom;
+      saveSideNavScroll();
+    };
+    window.addEventListener("pageshow", () => requestAnimationFrame(restoreSideNavScroll));
+    menuSearch?.addEventListener("input", () => {
+      const query = menuSearch.value.trim().toLocaleLowerCase();
+      sidebar?.querySelectorAll(".side-nav a").forEach((link) => {
+        link.hidden = query !== "" && !link.textContent.toLocaleLowerCase().includes(query);
+      });
+    });
+    const setMenuOpen = (open) => {
+      sidebar?.classList.toggle("sidebar-open", open);
+      document.body.classList.toggle("navigation-open", open);
+      menuToggle?.setAttribute("aria-expanded", String(open));
+      menuToggle?.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    };
+    menuToggle?.addEventListener("click", () => setMenuOpen(!sidebar?.classList.contains("sidebar-open")));
+    collapseToggle?.addEventListener("click", () => {
+      const collapsed = sidebar?.classList.toggle("sidebar-collapsed") ?? false;
+      mainArea?.classList.toggle("main-area-sidebar-collapsed", collapsed);
+      collapseToggle.setAttribute("aria-expanded", String(!collapsed));
+      collapseToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+      collapseToggle.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+      collapseToggle.querySelector("svg")?.classList.toggle("is-collapsed", collapsed);
+      sidebar?.querySelectorAll(".side-nav a").forEach((link) => {
+        if (!link.dataset.fullLabel) link.dataset.fullLabel = link.textContent.trim();
+        link.title = collapsed ? link.dataset.fullLabel : "";
+      });
+    });
+    sidebar?.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
+      saveSideNavScroll();
+      setMenuOpen(false);
+    }));
+    document.addEventListener("click", (event) => {
+      if (!document.body.classList.contains("navigation-open")) return;
+      const target = event.target;
+      if (target instanceof Node && sidebar && !sidebar.contains(target) && !menuToggle?.contains(target)) setMenuOpen(false);
+    });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") setMenuOpen(false); });
+
+    const connectionStatus = document.getElementById("connection-status");
+    const updateConnectionStatus = () => { if (connectionStatus) connectionStatus.hidden = navigator.onLine; };
+    window.addEventListener("online", updateConnectionStatus);
+    window.addEventListener("offline", updateConnectionStatus);
+    updateConnectionStatus();
+
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const toggle = event.target.closest("[data-issue-form-toggle]");
+      if (!toggle) return;
+      const form = document.getElementById(toggle.dataset.issueFormToggle);
+      if (!form) return;
+      const opening = form.hidden;
+      form.hidden = !opening;
+      form.style.display = opening ? "grid" : "none";
+      form.setAttribute("aria-hidden", String(!opening));
+      toggle.textContent = opening ? "Cancel" : (toggle.dataset.openLabel || "Edit Issue");
+      toggle.setAttribute("aria-expanded", String(opening));
+      if (opening) form.querySelector("textarea")?.focus();
+    });
+
+    const filePreviewDialog = document.getElementById("file-preview-dialog");
+    const filePreviewContent = document.getElementById("file-preview-content");
+    const filePreviewTitle = document.getElementById("file-preview-title");
+    const filePreviewExpand = document.getElementById("file-preview-expand");
+    const canUsePreviewActions = {{ can_use_preview_actions|yesno:"true,false" }};
+    const useNativeMobilePdfViewer = () => window.matchMedia("(max-width: 760px)").matches
+      || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const closeFilePreview = () => {
+      if (filePreviewDialog?.open) filePreviewDialog.close();
+      filePreviewContent?.replaceChildren();
+    };
+    document.getElementById("file-preview-close")?.addEventListener("click", closeFilePreview);
+    filePreviewDialog?.addEventListener("click", (event) => {
+      if (event.target === filePreviewDialog) closeFilePreview();
+    });
+    filePreviewDialog?.addEventListener("close", () => filePreviewContent?.replaceChildren());
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const trigger = event.target.closest("[data-file-preview]");
+      if (!trigger || !filePreviewDialog || !filePreviewContent) return;
+      event.preventDefault();
+      const source = trigger.dataset.previewUrl || trigger.href;
+      const kind = trigger.dataset.previewType;
+      if (!source || !["image", "pdf", "video"].includes(kind)) return;
+
+      const title = trigger.dataset.previewName || trigger.getAttribute("aria-label") || trigger.textContent.trim() || "File preview";
+      filePreviewTitle.textContent = title;
+      filePreviewContent.replaceChildren();
+      const previewUrl = new URL(source, window.location.href);
+      if (kind === "pdf") {
+        previewUrl.hash = canUsePreviewActions
+          ? "navpanes=0&view=FitH"
+          : "toolbar=0&navpanes=0&view=FitH";
+        if (filePreviewExpand) filePreviewExpand.href = previewUrl.toString();
+        if (useNativeMobilePdfViewer()) {
+          window.location.assign(previewUrl.toString());
+          return;
+        }
+      }
+      let preview;
+      if (kind === "image") {
+        preview = document.createElement("img");
+        preview.alt = title;
+      } else if (kind === "video") {
+        preview = document.createElement("video");
+        preview.controls = true;
+        preview.preload = "metadata";
+      } else {
+        preview = document.createElement("iframe");
+        preview.title = `Preview of ${title}`;
+        preview.loading = "lazy";
+      }
+      if (filePreviewExpand) filePreviewExpand.href = previewUrl.toString();
+      preview.src = previewUrl.toString();
+      preview.className = `file-preview-media file-preview-${kind}`;
+      filePreviewContent.append(preview);
+      if (typeof filePreviewDialog.showModal === "function") filePreviewDialog.showModal();
+      else window.location.assign(source);
+    });
+
+    document.querySelectorAll('input[type="file"]').forEach((input) => {
+      const previewList = document.createElement("div");
+      previewList.className = "upload-preview-list";
+      previewList.setAttribute("aria-live", "polite");
+      input.insertAdjacentElement("afterend", previewList);
+      let objectUrls = [];
+
+      const clearPreviews = () => {
+        objectUrls.forEach((url) => URL.revokeObjectURL(url));
+        objectUrls = [];
+        previewList.replaceChildren();
+      };
+
+      input.addEventListener("change", () => {
+        clearPreviews();
+        [...input.files].forEach((file) => {
+          const extension = file.name.split(".").pop().toLowerCase();
+          const kind = file.type.startsWith("image/") || ["jpg", "jpeg", "png", "webp"].includes(extension)
+            ? "image"
+            : file.type === "application/pdf" || extension === "pdf"
+              ? "pdf"
+              : file.type.startsWith("video/") || ["mp4", "mov", "m4v", "webm", "avi", "mkv", "3gp"].includes(extension)
+                ? "video"
+                : "";
+          if (!kind) return;
+
+          const source = URL.createObjectURL(file);
+          objectUrls.push(source);
+          const card = document.createElement("article");
+          card.className = "upload-preview-card";
+          const title = document.createElement("strong");
+          title.textContent = file.name;
+          card.append(title);
+
+          if (kind === "image") {
+            const image = document.createElement("img");
+            image.src = source;
+            image.alt = `Preview of ${file.name}`;
+            card.append(image);
+          } else if (kind === "pdf") {
+            if (useNativeMobilePdfViewer()) {
+              const openPreview = document.createElement("a");
+              openPreview.href = source;
+              openPreview.target = "_blank";
+              openPreview.rel = "noopener noreferrer";
+              openPreview.className = "small-link";
+              openPreview.textContent = "Open PDF preview";
+              card.append(openPreview);
+            } else {
+              const frame = document.createElement("iframe");
+              frame.src = source;
+              frame.title = `Preview of ${file.name}`;
+              frame.loading = "lazy";
+              card.append(frame);
+            }
+          } else {
+            const video = document.createElement("video");
+            video.src = source;
+            video.controls = true;
+            video.preload = "metadata";
+            card.append(video);
+          }
+          previewList.append(card);
+        });
+      });
+
+      window.addEventListener("pagehide", clearPreviews, { once: true });
+    });
+
+    document.querySelectorAll("form[data-live-filter]").forEach((form) => {
+      let submitTimer;
+      let activeController;
+      const setBusy = (busy) => {
+        form.setAttribute("aria-busy", String(busy));
+        document.querySelectorAll("[data-live-results]").forEach((results) => {
+          results.setAttribute("aria-busy", String(busy));
+        });
+      };
+      const refreshResults = async () => {
+        window.clearTimeout(submitTimer);
+        activeController?.abort();
+
+        const formAction = form.getAttribute("action");
+        const url = new URL(formAction || window.location.href, window.location.href);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        const currentResults = [...document.querySelectorAll("[data-live-results]")];
+        if (!currentResults.length || currentResults.some((element) => !element.id)) {
+          window.location.assign(url.href);
+          return;
+        }
+
+        const controller = new AbortController();
+        activeController = controller;
+        setBusy(true);
+        try {
+          const response = await fetch(url.href, {
+            method: "GET",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+            signal: controller.signal,
+          });
+          if (!response.ok) throw new Error(`Filter request failed: ${response.status}`);
+
+          const html = await response.text();
+          const parsed = new DOMParser().parseFromString(html, "text/html");
+          const replacements = currentResults.map((current) => {
+            const replacement = parsed.getElementById(current.id);
+            return replacement?.matches("[data-live-results]") ? replacement : null;
+          });
+          if (replacements.some((replacement) => !replacement)) throw new Error("Filter results were missing from the response");
+          if (controller.signal.aborted || activeController !== controller) return;
+
+          currentResults.forEach((current, index) => {
+            current.replaceWith(document.importNode(replacements[index], true));
+          });
+          history.replaceState(null, "", `${url.pathname}${url.search}${window.location.hash}`);
+          document.querySelectorAll("[data-live-query-link]").forEach((link) => {
+            const exportUrl = new URL(link.href, window.location.href);
+            exportUrl.search = url.search;
+            link.href = exportUrl.href;
+          });
+          setBusy(false);
+        } catch (error) {
+          if (error.name === "AbortError" || controller.signal.aborted || activeController !== controller) return;
+          window.location.assign(url.href);
+        } finally {
+          if (activeController === controller) {
+            activeController = null;
+            setBusy(false);
+          }
+        }
+      };
+
+      form.addEventListener("input", (event) => {
+        if (!event.target.matches('input[type="search"], input[type="text"], input:not([type]), textarea')) return;
+        window.clearTimeout(submitTimer);
+        submitTimer = window.setTimeout(refreshResults, 350);
+      });
+      form.addEventListener("change", (event) => {
+        if (event.target.matches("select, input[type=\"date\"], input[type=\"checkbox\"], input[type=\"radio\"]")) {
+          refreshResults();
+        }
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        window.clearTimeout(submitTimer);
+        refreshResults();
+      });
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("{% url 'service_worker' %}").catch(() => {});
+    }
+
+    document.querySelectorAll("[data-document-type-select]").forEach((select) => {
+      const form = select.closest("form");
+      const wrapper = form?.querySelector("[data-custom-document-type-wrap]");
+      const input = wrapper?.querySelector("[data-custom-document-type-input]");
+      const startInput = form?.querySelector("[data-report-start-date]");
+      const endInput = form?.querySelector("[data-report-end-date]");
+      const startWrapper = form?.querySelector("[data-report-start-date-wrap]");
+      const endWrapper = form?.querySelector("[data-report-end-date-wrap]");
+      const setVisible = (element, visible) => {
+        if (!element) return;
+        element.hidden = !visible;
+        element.style.display = visible ? "" : "none";
+      };
+      const calculateEndDate = () => {
+        if (!startInput || !endInput) return;
+        const type = select.value;
+        const start = startInput.value;
+        if (!start) {
+          endInput.value = "";
+          return;
+        }
+        if (type === "dpr") {
+          endInput.value = start;
+          return;
+        }
+        const parts = start.split("-").map(Number);
+        const periodStart = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (Number.isNaN(periodStart.getTime())) {
+          endInput.value = "";
+          return;
+        }
+        if (type === "wpr") {
+          periodStart.setDate(periodStart.getDate() + 7);
+        } else {
+          const monthsToAdd = type === "mpr" ? 1 : 3;
+          const monthIndex = periodStart.getMonth() + monthsToAdd;
+          const year = periodStart.getFullYear() + Math.floor(monthIndex / 12);
+          const month = monthIndex % 12;
+          const day = Math.min(periodStart.getDate(), new Date(year, month + 1, 0).getDate());
+          periodStart.setFullYear(year, month, day);
+        }
+        const pad = (number) => String(number).padStart(2, "0");
+        endInput.value = `${periodStart.getFullYear()}-${pad(periodStart.getMonth() + 1)}-${pad(periodStart.getDate())}`;
+      };
+      const updateDocumentFields = () => {
+        const isOther = select.value === "other";
+        setVisible(wrapper, isOther);
+        if (input) input.required = isOther;
+        const type = select.value;
+        const isReport = ["dpr", "wpr", "mpr", "qpr"].includes(type);
+        const hasDateRange = ["wpr", "mpr", "qpr"].includes(type);
+        setVisible(startWrapper, isReport);
+        setVisible(endWrapper, hasDateRange);
+        if (startInput) startInput.required = isReport;
+        if (!isReport) {
+          if (startInput) startInput.value = "";
+          if (endInput) endInput.value = "";
+          return;
+        }
+        calculateEndDate();
+      };
+      select.addEventListener("change", updateDocumentFields);
+      startInput?.addEventListener("input", calculateEndDate);
+      startInput?.addEventListener("change", calculateEndDate);
+      updateDocumentFields();
+    });
+  </script>
+</body>
+</html>

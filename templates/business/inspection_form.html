@@ -1,0 +1,15 @@
+{% extends "business/base.html" %}
+{% block title %}New inspection{% endblock %}
+{% block content %}
+<div class="breadcrumbs"><a href="{% url 'project_detail' project.pk %}">{{ project.code }}</a><span>/</span><span>New inspection</span></div>
+<section class="page-heading"><div><p class="eyebrow">{{ project.name|upper }}</p><h1>New inspection</h1><p class="muted">Record an inspection and its first observation.</p></div></section>
+<section class="panel form-panel"><form method="post" enctype="multipart/form-data" class="stack-form">{% csrf_token %}
+  <h2 class="form-section-title">Inspection details</h2>
+  {% for field in form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+  <h2 class="form-section-title form-section-break">Supporting files and photos <span class="muted">(optional)</span></h2>
+  <div class="field-wrap"><label for="{{ attachment_form.files.id_for_label }}">{{ attachment_form.files.label }}</label>{{ attachment_form.files }}{% if attachment_form.files.help_text %}<small class="help-text">{{ attachment_form.files.help_text }}</small>{% endif %}{% for error in attachment_form.files.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+  <h2 class="form-section-title form-section-break">First observation <span class="muted">(optional)</span></h2>
+  {% for field in observation_form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+  <div class="form-actions"><a class="button button-secondary" href="{% url 'project_detail' project.pk %}">Cancel</a><button class="button button-primary" type="submit">Save inspection</button></div>
+</form></section>
+{% endblock %}

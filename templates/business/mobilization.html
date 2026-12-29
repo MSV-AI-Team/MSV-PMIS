@@ -1,0 +1,201 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Mobilization{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Mobilization</h1>
+    <p class="muted">PMS team members, additional on-site personnel, and CV documents awaiting approval.</p>
+  </div>
+</section>
+
+<form method="get" action="{% url 'mobilization' %}" class="panel document-search mobilization-filters" role="search" aria-label="Filter mobilization">
+  <div class="field-wrap">
+    <label for="mobilization-search">Search mobilization</label>
+    <input id="mobilization-search" class="form-control" type="search" name="q" value="{{ filter_q }}" placeholder="Person, designation, requirement, project, CV, or uploader">
+  </div>
+  <div class="field-wrap">
+    <label for="mobilization-project">Project</label>
+    <select id="mobilization-project" class="form-control" name="project">
+      <option value="">All accessible projects</option>
+      {% for project in projects %}<option value="{{ project.pk }}"{% if filter_project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.code }} · {{ project.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="mobilization-status">CV approval status</label>
+    <select id="mobilization-status" class="form-control" name="status">
+      <option value="">All statuses</option>
+      {% for value,label in review_statuses %}<option value="{{ value }}"{% if filter_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field-wrap">
+    <label for="mobilization-upload-date">CV upload date</label>
+    <input id="mobilization-upload-date" class="form-control" type="date" name="uploaded" value="{{ filter_date }}">
+  </div>
+  <div class="field-wrap">
+    <label for="mobilization-sort">Sort CVs</label>
+    <select id="mobilization-sort" class="form-control" name="sort">
+      <option value="newest"{% if filter_sort == "newest" %} selected{% endif %}>Newest first</option>
+      <option value="oldest"{% if filter_sort == "oldest" %} selected{% endif %}>Oldest first</option>
+      <option value="name_az"{% if filter_sort == "name_az" %} selected{% endif %}>Name A to Z</option>
+      <option value="name_za"{% if filter_sort == "name_za" %} selected{% endif %}>Name Z to A</option>
+    </select>
+  </div>
+  <button class="button button-primary" type="submit">Apply filters</button>
+  {% if has_filters %}<a class="button button-secondary" href="{% url 'mobilization' %}">Clear</a>{% endif %}
+</form>
+
+<section class="panel mobilization-requirement-panel">
+  <div class="panel-heading mobilization-panel-heading">
+    <div><h2>Position requirements</h2><p class="muted">Required roles, number of people, and the date they are needed.</p></div>
+    {% if can_manage_requirements %}
+      <details class="mobilization-upload-toggle mobilization-person-toggle" {% if position_requirement_form.errors %}open{% endif %}>
+        <summary class="button button-primary">Add position requirement</summary>
+        <form method="post" action="{% url 'mobilization' %}" class="mobilization-upload-form mobilization-person-form">
+          {% csrf_token %}<input type="hidden" name="action" value="add_requirement">
+          {% for field in position_requirement_form %}
+            <div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+          {% endfor %}
+          {% if position_requirement_form.non_field_errors %}<div class="alert alert-error">{{ position_requirement_form.non_field_errors }}</div>{% endif %}
+          <button class="button button-primary" type="submit">Save requirement</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+  <details class="mobilization-upload-toggle mobilization-requirements-toggle" {% if show_requirements %}open{% endif %}>
+    <summary class="button button-secondary">View position requirements <span class="count-chip">{{ position_requirements|length }}</span></summary>
+    {% if position_requirements %}
+      <div class="table-wrap mobilization-requirements-table">
+        <table>
+          <thead><tr><th>Project</th><th>Designation</th><th>Number of persons</th><th>Requirement date</th><th>Added by</th></tr></thead>
+          <tbody>{% for requirement in position_requirements %}
+            <tr>
+              <td><a href="{% url 'project_detail' requirement.project_id %}">{{ requirement.project.code }} · {{ requirement.project.name }}</a></td>
+              <td>{{ requirement.designation }}</td>
+              <td>{{ requirement.number_of_persons }}</td>
+              <td>{{ requirement.requirement_date|date:"d M Y" }}</td>
+              <td>{{ requirement.created_by.get_full_name|default:requirement.created_by.username|default:"—" }}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state compact"><h3>No position requirements yet</h3><p>New requirements for the selected projects will appear here.</p></div>
+    {% endif %}
+  </details>
+</section>
+
+<div class="content-grid">
+  <section class="panel panel-wide">
+    <div class="panel-heading mobilization-panel-heading">
+      <div><h2>Candidates on site</h2><p class="muted">PMS users assigned to projects and people working on site without PMS accounts.</p></div>
+      <div class="mobilization-heading-actions">
+        <span class="count-chip">{{ memberships|length }} PMS user{{ memberships|length|pluralize }} · {{ external_personnel|length }} additional</span>
+        {% if can_manage_personnel %}
+          <details class="mobilization-upload-toggle mobilization-person-toggle" {% if person_form.errors %}open{% endif %}>
+            <summary class="button button-primary">＋ Add non-PMS person</summary>
+            <form method="post" action="{% url 'mobilization' %}" class="mobilization-upload-form mobilization-person-form">
+              {% csrf_token %}<input type="hidden" name="action" value="add_person">
+              {% for field in person_form %}
+                <div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+              {% endfor %}
+              {% if person_form.non_field_errors %}<div class="alert alert-error">{{ person_form.non_field_errors }}</div>{% endif %}
+              <button class="button button-primary" type="submit">Add person to project</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    </div>
+    <h3 class="mobilization-list-heading">PMS users assigned to projects</h3>
+    {% if memberships %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Employee</th><th>Project</th><th>Project role</th></tr></thead>
+          <tbody>
+            {% for membership in memberships %}
+              <tr>
+                <td><span class="table-primary">{{ membership.user.get_full_name|default:membership.user.username }}</span><small class="table-secondary">{{ membership.user.username }}</small></td>
+                <td><a href="{% url 'project_detail' membership.project_id %}">{{ membership.project.code }} · {{ membership.project.name }}</a></td>
+                <td>{{ membership.project_role|default:"Team member" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state compact"><h3>{% if has_filters %}No employees match these filters{% else %}No project employees found{% endif %}</h3><p>Employees assigned to your projects will appear here.</p></div>
+    {% endif %}
+    <div class="mobilization-external-list">
+      <div class="mobilization-list-heading-row"><h3 class="mobilization-list-heading">Additional personnel <span>(no PMS account)</span></h3><span class="count-chip">{{ external_personnel|length }}</span></div>
+      {% if external_personnel %}
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Designation / trade</th><th>Contractor / organization</th><th>Mobile</th><th>Project</th>{% if can_manage_personnel %}<th></th>{% endif %}</tr></thead>
+          <tbody>{% for person in external_personnel %}
+            <tr>
+              <td><span class="table-primary">{{ person.name }}</span></td>
+              <td>{{ person.designation }}</td>
+              <td>{{ person.organization|default:"—" }}</td>
+              <td>{{ person.mobile_number|default:"—" }}</td>
+              <td><a href="{% url 'project_detail' person.project_id %}">{{ person.project.code }} · {{ person.project.name }}</a></td>
+              {% if can_manage_personnel %}<td><form method="post" action="{% url 'mobilization_person_remove' person.pk %}" onsubmit="return confirm('Remove {{ person.name|escapejs }} from the active on-site list?')">{% csrf_token %}<button class="button button-secondary button-small" type="submit">Remove</button></form></td>{% endif %}
+            </tr>
+          {% endfor %}</tbody>
+        </table></div>
+      {% else %}
+        <p class="muted">{% if has_filters %}No additional personnel match these filters.{% else %}No non-PMS personnel have been added to these projects yet.{% endif %}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel panel-wide">
+    <div class="panel-heading">
+      <div><h2>CV under approval</h2><p class="muted">CV documents shared for project review.</p></div>
+      {% if can_upload %}
+        <details class="mobilization-upload-toggle" {% if form.errors %}open{% endif %}>
+          <summary class="button button-primary">Upload CV</summary>
+          <form method="post" enctype="multipart/form-data" class="mobilization-upload-form">
+            {% csrf_token %}
+            {% for field in form %}
+              {% if field.is_hidden %}
+                {{ field }}
+              {% else %}
+                <div class="field-wrap">
+                  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark">*</span>{% endif %}</label>
+                  {{ field }}
+                  {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+                  {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                </div>
+              {% endif %}
+            {% endfor %}
+            {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+            <button class="button button-primary" type="submit" name="action" value="upload_cv">Upload for approval</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+    {% if cv_documents %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Candidate CV</th><th>Project</th><th>Uploaded by</th><th>CV Submission letter</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for document in cv_documents %}
+              {% can_download_project_data document.project as can_download_cv %}
+              <tr>
+                <td><span class="table-primary">{{ document.title }}</span><small class="table-secondary">{{ document.original_name }}</small></td>
+                <td>{% if document.project %}<a href="{% url 'project_detail' document.project_id %}">{{ document.project.code }} · {{ document.project.name }}</a>{% else %}—{% endif %}</td>
+                <td>{{ document.owner.get_full_name|default:document.owner.username }}</td>
+                <td>{{ document.uploaded_at|date:"d M Y, H:i" }}</td>
+                <td><span class="status-pill status-{{ document.review_status }}">{{ document.get_review_status_display }}</span></td>
+                <td>{% if document.preview_type %}<a class="small-link file-preview-link" href="{% url 'document_download' document.pk %}?preview=1" data-file-preview data-preview-type="{{ document.preview_type }}" data-preview-name="{{ document.original_name }}">Preview</a>{% endif %} {% if can_download_cv %}<a class="icon-link" href="{% url 'document_download' document.pk %}" aria-label="Download {{ document.title }}">&#8595;</a>{% endif %}{% include "business/document_report_action.html" with document=document %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state compact"><h3>{% if has_filters %}No CV documents match these filters{% else %}No CV documents awaiting approval{% endif %}</h3><p>CV files uploaded for a project will appear here.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

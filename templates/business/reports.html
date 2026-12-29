@@ -1,0 +1,81 @@
+{% extends "business/base.html" %}
+{% load access_tags %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">ANALYTICS</p>
+    <h1>Project reports</h1>
+    <p class="muted">Project progress, mobilization, finance, delivery risks, and pending approvals.</p>
+  </div>
+  {% if can_export %}<div class="button-row"><a class="button button-secondary" data-live-query-link href="{% url 'report_csv' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">↓ CSV</a><a class="button button-secondary" data-live-query-link href="{% url 'report_xlsx' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">↓ Excel</a><a class="button button-secondary" data-live-query-link href="{% url 'report_pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">↓ PDF</a></div>{% endif %}
+</section>
+
+<form method="get" class="panel report-filters" data-live-filter>
+  <div class="field-wrap"><label for="report-q">Project or client</label><input class="form-control" id="report-q" name="q" value="{{ filters.q }}" placeholder="Search name, code, or client"></div>
+  {% if show_project_filter %}<div class="field-wrap"><label for="report-project">Select project</label><select class="form-control" id="report-project" name="project"><option value="">All accessible projects</option>{% for project in project_choices %}<option value="{{ project.pk }}"{% if filters.project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.name }} ({{ project.code }})</option>{% endfor %}</select></div>{% endif %}
+  <div class="field-wrap"><label for="report-status">Project status</label><select class="form-control" id="report-status" name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field-wrap"><label for="report-date-from">Start date from</label><input class="form-control" id="report-date-from" name="date_from" type="date" value="{{ filters.date_from }}"></div>
+  <div class="field-wrap"><label for="report-date-to">Start date to</label><input class="form-control" id="report-date-to" name="date_to" type="date" value="{{ filters.date_to }}"></div>
+  <button class="button button-primary" type="submit">Apply filters</button>
+  <a class="button button-secondary" href="{% url 'reports' %}">Clear</a>
+</form>
+
+<div id="report-results" data-live-results>
+<section class="stat-grid report-stat-grid">
+  <article class="stat-card"><div class="stat-label">Projects</div><div class="stat-value">{{ totals.projects }}</div><div class="stat-note">Matching filters</div></article>
+  <article class="stat-card"><div class="stat-label">Overdue tasks</div><div class="stat-value">{{ totals.overdue_tasks }}</div><div class="stat-note">Past due and unfinished</div></article>
+  <article class="stat-card"><div class="stat-label">Pending reviews</div><div class="stat-value">{{ totals.pending_documents|add:totals.pending_inspections|add:totals.pending_task_completions }}</div><div class="stat-note">Documents, inspections, completions</div></article>
+  <article class="stat-card"><div class="stat-label">Average physical progress</div><div class="stat-value">{{ totals.average_physical }}%</div><div class="stat-note">Across matching projects</div></article>
+  <article class="stat-card"><div class="stat-label">Average financial progress</div><div class="stat-value">{{ totals.average_financial }}%</div><div class="stat-note">Across matching projects</div></article>
+  <article class="stat-card"><div class="stat-label">Open tasks</div><div class="stat-value">{{ totals.open_tasks }}</div><div class="stat-note">Of {{ totals.tasks }} total tasks</div></article>
+  {% if can_view_mobilization %}<article class="stat-card"><div class="stat-label">Active project members</div><div class="stat-value">{{ totals.mobilized_employees }}</div><div class="stat-note">Registered to matching projects</div></article><article class="stat-card"><div class="stat-label">CVs awaiting approval</div><div class="stat-value">{{ totals.pending_cvs }}</div><div class="stat-note">Of {{ totals.cv_documents }} CVs uploaded</div></article>{% endif %}
+  {% if can_view_finance %}<article class="stat-card"><div class="stat-label">Bill amount</div><div class="stat-value">{{ totals.finance_total_amount|indian_cost }}</div><div class="stat-note">Across {{ totals.finance_records }} finance records</div></article><article class="stat-card"><div class="stat-label">Incoming payments</div><div class="stat-value">{{ totals.incoming_payment_total|indian_cost }}</div><div class="stat-note">{{ totals.incoming_payments }} payments received</div></article>{% endif %}
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Project delivery summary</h2><p class="muted">Progress bars, overdue work, inspections, and approval backlog by project</p></div></div>
+  {% if projects %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Project</th><th>Status</th><th>Cost</th><th>Physical</th><th>Financial</th><th>Tasks</th><th>Overdue</th><th>Inspections</th><th>Pending review</th></tr></thead>
+      <tbody>
+        {% for project in projects %}
+        <tr>
+          <td><a class="table-primary" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a><small class="table-secondary">{{ project.code }}{% if project.client_name %} · {{ project.client_name }}{% endif %}</small></td>
+          <td>{% if project|is_overdue %}<span class="status-pill status-overdue">Overdue - {{ project.get_status_display }}</span>{% else %}<span class="status-pill status-{{ project.status }}">{{ project.get_status_display }}</span>{% endif %}</td>
+          <td>{{ project.cost|indian_cost }}</td>
+          <td><div class="report-progress"><div class="report-progress-label"><span>Physical</span><strong>{{ project.physical_completion_percent }}%</strong></div><div class="report-progress-track"><span style="width:{{ project.physical_completion_percent }}%"></span></div></div></td>
+          <td><div class="report-progress"><div class="report-progress-label"><span>Financial</span><strong>{{ project.financial_completion_percent }}%</strong></div><div class="report-progress-track report-progress-financial"><span style="width:{{ project.financial_completion_percent }}%"></span></div></div></td>
+          <td>{{ project.open_task_count }} open <small class="table-secondary">{{ project.task_count }} total</small></td>
+          <td>{% if project.overdue_task_count %}<strong class="field-error">{{ project.overdue_task_count }}</strong>{% else %}0{% endif %}</td>
+          <td>{{ project.inspection_count }}{% if project.pending_inspection_count %}<small class="table-secondary">{{ project.pending_inspection_count }} awaiting approval</small>{% endif %}</td>
+          <td>{{ project.pending_document_count|add:project.pending_inspection_count|add:project.pending_task_completion_count }}{% if project.pending_document_count or project.pending_inspection_count or project.pending_task_completion_count %}<small class="table-secondary">{{ project.pending_document_count }} docs · {{ project.pending_inspection_count }} inspections · {{ project.pending_task_completion_count }} tasks</small>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <div class="empty-state compact"><p>No projects match these filters.</p></div>
+  {% endif %}
+</section>
+{% if can_view_mobilization %}
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Mobilization summary</h2><p class="muted">Active project members and CV approval counts</p></div></div>
+  {% if projects %}<div class="table-wrap"><table>
+    <thead><tr><th>Project</th><th>Active project members</th><th>CVs uploaded</th><th>CVs awaiting approval</th></tr></thead>
+    <tbody>{% for project in projects %}<tr><td><a class="table-primary" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a><small class="table-secondary">{{ project.code }}</small></td><td>{{ project.mobilized_employee_count }}</td><td>{{ project.cv_document_count }}</td><td>{{ project.pending_cv_count }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="empty-state compact"><p>No projects match these filters.</p></div>{% endif %}
+</section>
+{% endif %}
+
+{% if can_view_finance %}
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Finance summary</h2><p class="muted">Bill records and incoming payments by project</p></div></div>
+  {% if projects %}<div class="table-wrap"><table>
+    <thead><tr><th>Project</th><th>Finance records</th><th>Bill amount</th><th>Paid bills</th><th>Amount paid</th><th>Incoming payments</th><th>Amount received</th></tr></thead>
+    <tbody>{% for project in projects %}<tr><td><a class="table-primary" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a><small class="table-secondary">{{ project.code }}</small></td><td>{{ project.finance_record_count }}</td><td>{{ project.finance_total_amount|indian_cost }}</td><td>{{ project.paid_finance_record_count }}</td><td>{{ project.paid_finance_total|indian_cost }}</td><td>{{ project.incoming_payment_count }}</td><td>{{ project.incoming_payment_total|indian_cost }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="empty-state compact"><p>No projects match these filters.</p></div>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "business/base.html" %}
+{% block title %}Users and assignments{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow"><a href="{% url 'admin_dashboard' %}">ADMINISTRATION</a> · ACCESS</p><h1>Users and assignments</h1><p class="muted">Create and manage workspace accounts, app roles, contact details, and project designations.</p></div>
+  <a class="button button-primary" href="{% url 'admin_user_create' %}">＋ Create user</a>
+</section>
+
+<section class="panel admin-user-filters">
+  <form method="get" class="admin-filter-form">
+    <div class="field-wrap"><label for="admin-user-q">Search users</label><input class="form-control" type="search" name="q" id="admin-user-q" value="{{ query }}" placeholder="Name, username, email, role, project name or code"></div>
+    <div class="field-wrap"><label for="admin-user-role">Role</label><select class="form-control" name="role" id="admin-user-role"><option value="">All roles</option>{% for role in roles %}<option value="{{ role.slug }}" {% if selected_role == role.slug %}selected{% endif %}>{{ role.name }}</option>{% endfor %}</select></div>
+    <div class="field-wrap"><label for="admin-user-status">Account status</label><select class="form-control" name="status" id="admin-user-status"><option value="">All accounts</option><option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option><option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option></select></div>
+    <button class="button button-secondary" type="submit">Filter</button>
+  </form>
+</section>
+
+<section class="panel table-panel admin-user-table-panel">
+  <div class="panel-heading"><div><h2>Workspace accounts</h2><p class="muted">{{ page_obj.paginator.count }} account{{ page_obj.paginator.count|pluralize }}</p></div></div>
+  {% if users %}
+    <div class="table-wrap"><table class="admin-user-table"><thead><tr><th>User</th><th>Role</th><th>Mobile</th><th>Project and designation</th><th>Status</th><th></th></tr></thead><tbody>
+      {% for user in users %}
+        <tr>
+          <td><strong class="table-primary">{{ user.get_full_name|default:user.username }}</strong><small class="table-secondary">{{ user.username }} · {{ user.email|default:"No email" }}</small>{% if user.is_superuser %}<small class="table-secondary">System superuser · managed in Advanced Django Admin</small>{% endif %}</td>
+          <td>{% if user.business_profile.role %}{{ user.business_profile.role.name }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+          <td>{{ user.business_profile.phone|default:"—" }}</td>
+          <td>{% for membership in user.project_memberships.all %}<span class="admin-assignment-chip"><strong>{{ membership.project.code }}</strong> {{ membership.project.name }}<small>{{ membership.project_role }} · {% if membership.active %}Active assignment{% else %}Inactive assignment{% endif %}</small></span>{% empty %}<span class="muted">No project assignments</span>{% endfor %}</td>
+          <td><span class="status-pill {% if user.is_active %}status-active{% else %}status-blocked{% endif %}">{% if user.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+          <td>{% if not user.is_superuser %}<a class="button button-secondary button-small" href="{% url 'admin_user_edit' user.pk %}">Manage</a>{% else %}<a class="small-link" href="{% url 'admin:auth_user_changelist' %}">Advanced admin</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% if page_obj.has_other_pages %}<nav class="admin-pagination" aria-label="User pages">{% if page_obj.has_previous %}<a class="button button-secondary button-small" href="?q={{ query|urlencode }}&role={{ selected_role|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="button button-secondary button-small" href="?q={{ query|urlencode }}&role={{ selected_role|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+  {% else %}
+    <div class="empty-state"><div class="empty-icon">♙</div><h3>No users found</h3><p>Adjust the filters or create a new account.</p><a class="button button-primary" href="{% url 'admin_user_create' %}">Create user</a></div>
+  {% endif %}
+</section>
+{% endblock %}
